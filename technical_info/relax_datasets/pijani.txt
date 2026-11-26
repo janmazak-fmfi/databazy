@@ -1,0 +1,13 @@
+group:db_pijani
+lubi = {
+    P:string, A:string
+}
+capuje = {
+    K:string, A:string, C:number
+}
+navstivil = {
+    I:number, P:string, K:string
+}
+vypil = {
+    I:number, A:string, M:number
+}

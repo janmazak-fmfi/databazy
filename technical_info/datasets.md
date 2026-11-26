@@ -39,3 +39,10 @@ https://dbis-uibk.github.io/relax/calc/gist/4f0e826d6b17eca36bb5876204fa9f72
 ```
 https://dbis-uibk.github.io/relax/calc/gist/f5f018befad7f720b5fb56898534ed3a
 
+
+---
+
+## Záložné kópie datasetov pre RelaX
+
+Obsah všetkých gistov vyššie (aj tých z `materialy/skripta_dotazy/dotazy.tex`) je skopírovaný v adresári [relax_datasets](relax_datasets/).
+Ak by gist prestal fungovať, obsah súboru vložte v RelaX do *Group Editor* a zvoľte *preview* a *use Group in editor*.

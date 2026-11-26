@@ -25,7 +25,7 @@ The resulting file is `emp.db`.
 ```
 and then running `SELECT * FROM emp;` in the interactive terminal that opens. Don't forget the ending semicolon for all the SQL statements.
 
-* To run SQL queries written in a file `queries.sql`, use 
+* To run SQL queries written in a file `queries.sql`, use
 ```
 	sqlite3 emp.db < queries.sql
 ```
@@ -40,7 +40,7 @@ For a graphical interface to interact with an SQLite database, we suggest [sqlit
 ## PostgreSQL
 <a name="postgresql"></a>
 
-PostgreSQL is available on the server `cvika`, or you can install it on your computer. On `cvika`, you have a single database (its name is identical with your username). PostgreSQL is known for its user-friendly [documentation](http://www.postgresql.org/docs/current/interactive/index.html).
+PostgreSQL is available on the server `cvika`, or you can install it on your computer. On `cvika`, you have a single database (its name is identical with your username). PostgreSQL is known for its user-friendly [documentation](https://www.postgresql.org/docs/current/index.html).
 
 There is an [online environment](https://onecompiler.com/postgresql/3xk8tb9w4) available, too. (We don't know about its capabilities, and suggest that you do not use online environments exclusively.)
 
@@ -61,4 +61,13 @@ There is an [online environment](https://onecompiler.com/postgresql/3xk8tb9w4) a
 	- `\d <tablename>` or `\d+ <tablename>` gives you details about a particular table.
 These only work with the interactive `psql` terminal.
 
-* For more on `psql`, see the [documentation](http://www.postgresql.org/docs/current/static/app-psql.html).
+* For more on `psql`, see the [documentation](https://www.postgresql.org/docs/current/app-psql.html).
+
+## How to write (and especially not to write) queries
+
+As in programming, you should aim for your queries to be readable and understandable. There are also certain ways of writing queries that hamper optimization or force an inefficient computation.
+
+Some nice lists of things to do or avoid:
+* https://www.geeksforgeeks.org/what-are-the-best-ways-to-write-a-sql-query/
+* https://github.com/jarulraj/sqlcheck/blob/master/README.md#query-anti-patterns
+* https://www.stratascratch.com/blog/best-practices-to-write-sql-queries-how-to-structure-your-code/

@@ -1,0 +1,13 @@
+group:Pijani;
+lubi = {
+Pijan:string, Alkohol:string
+}
+capuje = {
+Krcma:string,Alkohol:string, Cena:number
+}
+navstivil = {
+Id:number,Pijan:string, Krcma:string
+}
+vypil = {
+Id:number,Alkohol:string, Mnozstvo:number
+}

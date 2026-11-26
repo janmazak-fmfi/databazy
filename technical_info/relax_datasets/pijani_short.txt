@@ -1,0 +1,13 @@
+group:db_pijani_short
+l = {
+    P:string, A:string
+}
+c = {
+    K:string, A:string, C:number
+}
+n = {
+    I:number, P:string, K:string
+}
+v = {
+    I:number, A:string, M:number
+}

@@ -1,0 +1,26 @@
+group:employee
+department = {
+    dept_id:number, name:string, location:string
+    10, 'Accounting', 'New York'
+    20, 'Research', 'Dallas'
+    30, 'Sales', 'Chicago'
+}
+employee = {
+    emp_id:number, name:string, job:string, salary:number, superior:number, dept_id:number
+    11, 'King', 'president', 5000, NULL, 10
+    12, 'AccountingManager', 'manager', 1500, 11, 10
+    13, 'AccountingClerk', 'clerk', 1300, 12, 10
+    14, 'SalesManager', 'manager', 2975, 11, 30
+    15, 'MoneyMagnet', 'salesman', 2650, 14, 30
+    16, 'DealMaster', 'salesman', 1900, 14, 30
+    17, 'MrFixIt', 'clerk', 950, 14, 30
+    18, 'InsightNinja', 'analyst', 3000, 14, 30
+}
+project = {
+    proj_id:number, name:string, emp_id:number
+    1, 'Enviro1', 15
+    1, 'Enviro1', 17
+    2, 'Enviro2', 14
+    3, 'Nuclear3', 14
+    3, 'Nuclear3', 18
+}
