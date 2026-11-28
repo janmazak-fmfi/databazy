@@ -55,6 +55,19 @@
   keepspaces=true
 }
 
+\colorlet{queryBlue}{RoyalBlue!85!black}
+\colorlet{queryRed}{BrickRed!90!black}
+\lstdefinestyle{DatabaseQuery}{
+  basicstyle=\ttfamily\scriptsize,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  literate={∞}{{$\infty$}}1,
+  moredelim=**[is][\color{queryBlue}]{<b>}{</b>},
+  moredelim=**[is][\color{slidegreen}]{<g>}{</g>},
+  moredelim=**[is][\color{queryRed}]{<r>}{</r>}
+}
+
 \title{Logika, vyjadrovacia sila\\a formálna verifikácia}
 \author{Ján Mazák}
 \institute{FMFI UK Bratislava}
@@ -455,15 +468,14 @@ Otázka, či veta FOL \emph{nie je} platná, nie je ani čiastočne rozhodnuteľ
 % New orientation after Godel's theorems: expressive limits of FOL.
 \begin{frame}{Hranice vyjadrovacej sily FOL}
   \begin{itemize}
-    \item Vo FOL kvantifikujeme cez prvky domény;
-      predikáty (v~databáze tabuľky) sú pevne dané.
-    \item Otázka \uv{Existuje v~databáze iná tabuľka disjunktná s~$R$?}
-      kvantifikuje cez tabuľky, nie cez prvky, a~to FOL ani SQL nevedia.
-      Pri pevnej schéme ju vieme rozpísať cez jednotlivé tabuľky
-      ($\neg\E{x}(R(x)\land S(x))\lor\neg\E{x}(R(x)\land T(x))\lor\dots$), všeobecne nie.
-    \item Treba \alert{logiku 2.~rádu} s~premennými pre predikáty
-      ($\E{X}\,\neg\E{x}(R(x)\land X(x))$),
-      alebo prostriedky mimo SQL: prečítať zoznam tabuliek z~katalógu a~dotazy vygenerovať programom.
+    \item Vo FOL kvantifikujeme cez prvky domény. Predikáty (v~databáze tabuľky) sú pevne dané.
+    \item Otázku \uv{Existuje v~databáze iná tabuľka disjunktná s~$R$?}
+      pri pevnej schéme vieme rozpísať cez jednotlivé tabuľky
+      ($\neg\E{x}(R(x)\land S(x))\lor\neg\E{x}(R(x)\land T(x))\lor\dots$).
+    \item \alert{Logika 2.~rádu} má premenné pre predikáty.
+      Pri plnej sémantike $\E{X}\,\neg\E{x}(R(x)\land X(x))$ platí vždy,
+      lebo môžeme vziať $X=\varnothing$. Pre našu otázku má $X$ prechádzať
+      len ostatné tabuľky databázy. Program môže podľa katalógu tabuliek zostaviť dotaz SQL.
     \item Ani dosiahnuteľnosť v~grafe sa nedá vyjadriť prvorádovými formulami, ako si čochvíľa dokážeme.
 
   \end{itemize}
@@ -584,6 +596,140 @@ Otázka, či veta FOL \emph{nie je} platná, nie je ani čiastočne rozhodnuteľ
 \end{frame}
 
 \section{Databázové jazyky a optimalizácia}
+% https://opensource.googleblog.com/2021/04/logica-organizing-your-data-queries.html
+% https://opensource.googleblog.com/2023/09/full-support-of-postgresql-engine-comes-to-logica.html
+% https://logica-lang.github.io/usrguide/query-engine.html
+\begin{frame}{Logica}
+  \href{https://logica.dev/}{\blue{Logica}} je jazyk z~rodiny Datalogu s~agregáciami.
+  Dotazy zapísané pravidlami prekladá do SQL.
+
+  \begin{itemize}
+    \item Google zverejnil Logicu ako open-source projekt. Prvým plne
+      podporovaným SQL systémom bol Google BigQuery.
+    \item Lokálne možno dotazy vykonávať v~DuckDB nad existujúcimi tabuľkami.
+  \end{itemize}
+\end{frame}
+
+% https://logica-lang.github.io/usrguide/data_access.html
+% https://logica-lang.github.io/usrguide/named-arguments.html
+% https://logica-lang.github.io/usrguide/query-engine.html
+% Schéma z dav_prakticke/06/employee.sql.
+\begin{frame}[fragile]{Tabuľky ako predikáty}
+  Nájdime zamestnancov, ktorí pracujú na spoločnom projekte so svojím nadriadeným.
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.44\textwidth}
+      \textbf{SQL}
+\begin{lstlisting}[language=SQL,style=DatabaseQuery]
+SELECT DISTINCT <b>e.emp_id</b>
+FROM employee e
+JOIN emp_projects ep
+  ON <b>ep.emp_id = e.emp_id</b>
+JOIN emp_projects sp
+  ON <r>sp.emp_id = e.superior</r>
+ AND <g>sp.proj_id = ep.proj_id</g>;
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.55\textwidth}
+      \textbf{Logica}
+\begin{lstlisting}[style=DatabaseQuery]
+Spolu(<b>emp_id: e</b>) distinct :-
+  employee(<b>emp_id: e</b>, <r>superior: s</r>),
+  emp_projects(<b>emp_id: e</b>, <g>proj_id: p</g>),
+  emp_projects(<r>emp_id: s</r>, <g>proj_id: p</g>);
+\end{lstlisting}
+    \end{column}
+  \end{columns}
+
+  \small
+  Predikáty \texttt{employee} a \texttt{emp\_projects} čítajú rovnomenné tabuľky.
+  Zápis \textcolor{queryBlue}{\texttt{emp\_id: e}} viaže premennú \texttt{e}
+  na hodnotu stĺpca \texttt{emp\_id}.
+  Spoločná premenná \green{\texttt{p}} vyžaduje, aby oba záznamy z~\texttt{emp\_projects}
+  patrili k~tomu istému projektu.
+\end{frame}
+
+% https://logica-lang.github.io/usrguide/negation.html
+\begin{frame}[fragile]{Kto pracuje na každom projekte?}
+  Zamestnanec vyhovuje, ak neexistuje projekt, na ktorom nepracuje.
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.44\textwidth}
+      \textbf{SQL}
+\begin{lstlisting}[language=SQL,style=DatabaseQuery]
+SELECT e.emp_id
+FROM employee e
+<r>WHERE NOT EXISTS</r> (
+  SELECT 1 FROM <b>project p</b>
+  <g>WHERE NOT EXISTS</g> (
+    SELECT 1
+    FROM emp_projects a
+    WHERE a.emp_id = e.emp_id
+      AND a.proj_id = p.proj_id
+  )
+);
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.55\textwidth}
+      \textbf{Logica}
+\begin{lstlisting}[style=DatabaseQuery]
+<g>Nepracuje(e)</g> :-
+  employee(emp_id: e),
+  <b>project(proj_id: p)</b>,
+  <g>~emp_projects(emp_id: e, proj_id: p)</g>;
+
+VsetkyProjekty(emp_id: e) :-
+  employee(emp_id: e), <r>~Nepracuje(e)</r>;
+\end{lstlisting}
+    \end{column}
+  \end{columns}
+
+  \small
+  Datalog nemá explicitný všeobecný kvantifikátor. Premenná \textcolor{queryBlue}{\texttt{p}}
+  je iba v~tele pravidla a je implicitne existenčne kvantifikovaná.
+  Podmienku \uv{na každom projekte} vyjadríme negáciou pomocného predikátu
+  \green{\texttt{Nepracuje(e)}}.
+\end{frame}
+
+% https://logica-lang.github.io/examples/nltc.html
+% https://logica-lang.github.io/usrguide/recursion.html
+% https://ceur-ws.org/Vol-3801/short5.pdf
+% https://github.com/EvgSkv/logica/blob/main/compiler/dialect_libraries/recursion_library.py
+% Zápis @Recursive(Reach, ∞) využíva pevný bod vo vývojovej verzii s DuckDB.
+% Schéma a graf z dav_prakticke/07/graph_search.sql.
+\begin{frame}[fragile]{Dosiahnuteľnosť v SQL a v jazyku Logica}
+  Pre orientovaný graf \texttt{graph(vFrom, vTo)} nájdime dvojice vrcholov,
+  medzi ktorými vedie cesta kladnej dĺžky.
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{SQL}
+\begin{lstlisting}[language=SQL,style=DatabaseQuery]
+WITH RECURSIVE
+  reach(vFrom, vTo) AS (
+  <b>SELECT vFrom, vTo FROM graph</b>
+  <r>UNION</r>
+  SELECT r.vFrom, g.vTo
+  FROM reach r
+  JOIN graph g ON <g>g.vFrom = r.vTo</g>
+)
+SELECT vFrom, vTo FROM reach;
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \textbf{Logica (DuckDB)}
+\begin{lstlisting}[style=DatabaseQuery]
+@Recursive(Reach, ∞);
+Reach(vFrom: x, vTo: y) <r>distinct</r> :-
+  <b>graph(vFrom: x, vTo: y)</b>;
+Reach(vFrom: x, vTo: y) <r>distinct</r> :-
+  Reach(vFrom: x, <g>vTo: z</g>),
+  graph(<g>vFrom: z</g>, vTo: y);
+\end{lstlisting}
+    \end{column}
+  \end{columns}
+\end{frame}
+
 % New slide, agreed language-design tradeoff.
 % Zdroje: https://www.postgresql.org/docs/current/xfunc-optimization.html
 % https://www.postgresql.org/docs/current/queries-with.html

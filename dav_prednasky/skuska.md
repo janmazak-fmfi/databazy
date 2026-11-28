@@ -2,6 +2,8 @@
 
 Tieto témy zodpovedajú štátnicovým požiadavkám (až na transakcie; tie prvé tri okruhy sú dôležitejšie, ako vidno aj z príkladov otázok nižšie).
 
+Požiadavky na písomku z SQL sú v [pisomka.md](pisomka.md).
+
 1. Jazyk SQL --- dotazy, join, antijoin, vyjadrenie negácie a všeobecného kvantifikátora, agregácia, CTE, rekurzia, DDL, DML. (Window functions na skúške nebudú.)
 2. Výpočet dotazov v relačnom modeli --- relačná algebra, fyzické operátory (podrobne merge sort a hash join), plán výpočtu dotazu, základné princípy optimalizácie výpočtu dotazu (rozdiely oproti bežnej algoritmickej zložitosti), indexy (B-tree, hash index).
 3. Teória navrhovania a normálne formy --- atribúty, funkčné závislosti, uzáver a pokrytie množiny funkčných závislostí, kľúče a nadkľúče, 3NF, BCNF, bezstratovosť dekompozície a zachovanie funkčných závislostí, redundancia a súvisiace anomálie (pri vkladaní, mazaní či zmene dát), entitno-relačný model.

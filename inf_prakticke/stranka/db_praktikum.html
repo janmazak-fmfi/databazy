@@ -11,7 +11,7 @@
 
 <h1>Praktické cvičenia z databáz</h1>
 
-Ján Mazák, M255, mazak at dcs.fmph.uniba.sk<br/>
+Ján Mazák, M255, jan.mazak at fmph.uniba.sk<br/>
 Michal Rjaško, rjasko at dcs.fmph.uniba.sk<br/>
 
 <hr>
@@ -22,7 +22,7 @@ Michal Rjaško, rjasko at dcs.fmph.uniba.sk<br/>
 <p>Ďalšie body sa získavajú za riešenie úloh jednotlivých cvičení: za každé z 12 cvičení 0 alebo 1 bod. Z bodov udeľovaných za jednotlivé cvičenia je potrebné na úspešné absolvovanie predmetu získať aspoň 9.</p>
 
 <p>
-Do 3 dní po každom cvičení treba riešenia zadaných úloh odoslať e-mailom na adresu <tt>mazak.fmfi (zavinac) gmail.com</tt>.
+Do 3 dní po každom cvičení treba riešenia zadaných úloh odoslať e-mailom na adresu <tt>jan.mazak (zavinac) fmph.uniba.sk</tt>.
 Následne budú riešenia zbežne zhodnotené: v prípade dostatočnosti bude udelený 1 bod, v prípade nedostatočnosti bude študent vyzvaný riešenie doplniť (ak odovzdal aspoň niečo zmysluplné), na čo má ďalšie 3 dni, a potom dostane definitívne hodnotenie.
 </p>
 
@@ -47,7 +47,7 @@ Nie je potrebné riešiť všetky úlohy; kritérium je mať (aspoň ako-tak spr
 <ul>
     <li><a href="du1/du1.pdf">zadanie</a></li>
     <li><a href="du1/du1_test_data.zip">testovacia databáza</a></li>
-    <li>odovzdať do 26. 10.</li>
+    <li>termín odovzdania bude upresnený</li>
 <!--    <li><a href="hodnotenie.pdf">hodnotenie</a></li> -->
 </ul>
 
@@ -63,10 +63,10 @@ Nie je potrebné riešiť všetky úlohy; kritérium je mať (aspoň ako-tak spr
     </li>
     <li>Systém PostgreSQL a tiež niektoré iné umožňujú sledovať plán a rýchlosť výpočtu dotazu pomocou príkazov EXPLAIN a ANALYZE.
         <ul>
-            <li><a href="http://www.postgresql.org/docs/9.4/static/using-explain.html">http://www.postgresql.org/docs/9.4/static/using-explain.html</a>
-            <li><a href="http://www.postgresql.org/docs/9.2/static/sql-explain.html">http://www.postgresql.org/docs/9.2/static/sql-explain.html</a>
-            <li><a href="http://www.postgresql.org/docs/9.4/static/planner-optimizer.html">http://www.postgresql.org/docs/9.4/static/planner-optimizer.html</a>
-            <li><a href="http://www.postgresql.org/docs/9.4/static/explicit-joins.html">http://www.postgresql.org/docs/9.4/static/explicit-joins.html</a>
+            <li><a href="https://www.postgresql.org/docs/current/using-explain.html">https://www.postgresql.org/docs/current/using-explain.html</a>
+            <li><a href="https://www.postgresql.org/docs/current/sql-explain.html">https://www.postgresql.org/docs/current/sql-explain.html</a>
+            <li><a href="https://www.postgresql.org/docs/current/planner-optimizer.html">https://www.postgresql.org/docs/current/planner-optimizer.html</a>
+            <li><a href="https://www.postgresql.org/docs/current/explicit-joins.html">https://www.postgresql.org/docs/current/explicit-joins.html</a>
             <li><a href="http://blog.heapanalytics.com/postgresqls-powerful-new-join-type-lateral/">http://blog.heapanalytics.com/postgresqls-powerful-new-join-type-lateral/</a>
         </ul>
     </li>
@@ -74,8 +74,8 @@ Nie je potrebné riešiť všetky úlohy; kritérium je mať (aspoň ako-tak spr
     </li>
     <li>Zadajte do <code>psql</code> na serveri <code>cvika.dcs.fmph.uniba.sk</code>
         <pre><code>
-        EXPLAIN SELECT ename, deptno, COUNT(empno) OVER (PARTITION BY deptno) FROM emp;
-        EXPLAIN SELECT ename, dname, COUNT(empno) OVER (PARTITION BY emp.deptno) FROM emp JOIN dept ON emp.deptno = dept.deptno;
+        EXPLAIN SELECT ename, deptno, COUNT(emp_id) OVER (PARTITION BY deptno) FROM emp;
+        EXPLAIN SELECT ename, dname, COUNT(emp_id) OVER (PARTITION BY emp.deptno) FROM emp JOIN dept ON emp.deptno = dept.deptno;
         </code></pre>
         a skúste pochopiť, aké činnosti ide vykonať databáza. Tieto činnosti sú popísané pomocou fyzických operátorov, ktoré sú "podrobnejšie" ako operátory relačnej algebry (napr. join je možné spraviť naivným spôsobom "každý s každým" alebo ho urýchliť cez triedenie či hašovanie --- toto plán výpočtu dotazu v relačnej algebre nerozlišuje). Porovnávať plány výpočtu v relačnej algebre je možné až keď sú jej operátory namapované na fyzické operátory.
     </li>
@@ -214,7 +214,7 @@ dojde k abortu tx, ak delime nulou?
 <h4>Pripojenie k databáze z prostredia programovacieho jazyka Java</h4>
 <ul>
     <li><a href="10/java.pdf">prezentácia</a></li>
-    <li>Vytvorte si nový projekt. Stiahnite si <a href="https://bitbucket.org/xerial/sqlite-jdbc/downloads" target="_blank">SQLite JDBC driver</a> a pridajte ho do projektu.</li>
+    <li>Vytvorte si nový projekt. Stiahnite si <a href="https://github.com/xerial/sqlite-jdbc/releases" target="_blank">SQLite JDBC driver</a> a pridajte ho do projektu.</li>
     <li>Pozrite si <a href="http://www.tutorialspoint.com/sqlite/sqlite_java.htm" target="_blank">tutoriál</a> k používaniu SQLite v Jave.</li>
     <li>Na cvičení budeme používať databázu známok, ktorú sme vytvárali na predchádzajúcich cvičeniach.</li>
     <li>Úlohy:
@@ -231,7 +231,7 @@ dojde k abortu tx, ak delime nulou?
                 </li>
                 </ul>
             <li>
-                Pri napĺňaní tabuliek vyskúšajte rôzne spôsoby optimalizácie a porovnajte ich rýchlosti (viď <a href="http://www.postgresql.org/docs/9.1/static/populate.html" target="_blank">http://www.postgresql.org/docs/9.1/static/populate.html</a>):
+                Pri napĺňaní tabuliek vyskúšajte rôzne spôsoby optimalizácie a porovnajte ich rýchlosti (viď <a href="https://www.postgresql.org/docs/current/populate.html" target="_blank">https://www.postgresql.org/docs/current/populate.html</a>):
                 <ol>
                 <li>Každý riadok najprv vkladajte jedným insertom bez použitia prepared statementu</li>
                 <li>Každý riadok najprv vkladajte jedným insertom s použitím prepared statementu</li>
@@ -256,15 +256,15 @@ dojde k abortu tx, ak delime nulou?
         <ol>
             <li>Pripojte sa cez SSH na cvika.dcs.fmph.uniba.sk a spusťte <b>psql</b>.</li>
             <li>Nastavte si heslo pomocou <pre>ALTER USER {vase_prihlasovacie_meno} WITH PASSWORD '{vase_nove_heslo}'</pre>
-                Funkčnosť hesla možno otestovať príkazom <pre>psql -h 127.0.0.1 test {vase_prihlasovacie_meno}</pre>
+                Funkčnosť hesla možno otestovať príkazom <pre>psql -h 127.0.0.1 {vase_prihlasovacie_meno} {vase_prihlasovacie_meno}</pre>
             </li>
             <li>Aby sme sa mohli pripájať na Postgres bežiaci na cvika.dcs.fmph.uniba.sk zo vzdialeného počítača, vytvoríme SSH tunel:
                 <ul>
-                    <li>LINUX: <code>ssh -L5432:127.0.0.1:5432 meno_pouzivatela@cvika.dcs.fmph.uniba.sk</code></li>
-                    <li>WINDOWS: v Putty treba nastaviť "local port forwarding" z portu 5432 na 127.0.0.1:5432</li>
+                    <li>LINUX: <code>ssh -L5433:127.0.0.1:5432 meno_pouzivatela@cvika.dcs.fmph.uniba.sk</code></li>
+                    <li>WINDOWS: v Putty treba nastaviť "local port forwarding" z portu 5433 na 127.0.0.1:5432 (lokálny port 5432 býva obsadený lokálne bežiacim PostgreSQL; pri pripájaní potom použite port 5433)</li>
                 </ul>
             </li>
-            <li>Stiahnite si <a href="https://jdbc.postgresql.org/download.html" target="_blank">PostgreSQL JDBC driver</a> a pridajte ho do projektu.</li>
+            <li>Stiahnite si <a href="https://jdbc.postgresql.org/download/" target="_blank">PostgreSQL JDBC driver</a> a pridajte ho do projektu.</li>
             <li>Podľa <a href="http://www.tutorialspoint.com/postgresql/postgresql_java.htm" target="_blank">tutoriálu</a> sa pripojte k databáze.</li>
         </ol>
     </li>
@@ -320,18 +320,17 @@ ako robit primarne kluce atd.
     <li><a href="08/ddl.pdf">prezentácia</a></li>
     <li>Postgres dokumentácia:
         <ul>
-            <li><a href="http://www.postgresql.org/docs/current/static/sql-createtable.html">CREATE TABLE</a></li>
-            <li><a href="http://www.postgresql.org/docs/current/static/sql-droptable.html">DROP TABLE</a></li>
-            <li><a href="http://www.postgresql.org/docs/current/static/sql-altertable.html">ALTER TABLE</a></li>
-            <li><a href="http://www.postgresql.org/docs/current/static/sql-insert.html">INSERT</a></li>
-            <li><a href="http://www.postgresql.org/docs/current/static/sql-update.html">UPDATE</a></li>
-            <li><a href="http://www.postgresql.org/docs/current/static/sql-delete.html">DELETE</a></li>
-            <li><a href="http://www.postgresql.org/docs/current/static/sql-createdatabase.html">CREATE DATABASE</a></li>
-            <li><a href="http://www.postgresql.org/docs/current/static/sql-dropdatabase.html">DROP DATABASE</a></li>
+            <li><a href="https://www.postgresql.org/docs/current/sql-createtable.html">CREATE TABLE</a></li>
+            <li><a href="https://www.postgresql.org/docs/current/sql-droptable.html">DROP TABLE</a></li>
+            <li><a href="https://www.postgresql.org/docs/current/sql-altertable.html">ALTER TABLE</a></li>
+            <li><a href="https://www.postgresql.org/docs/current/sql-insert.html">INSERT</a></li>
+            <li><a href="https://www.postgresql.org/docs/current/sql-update.html">UPDATE</a></li>
+            <li><a href="https://www.postgresql.org/docs/current/sql-delete.html">DELETE</a></li>
+            <li><a href="https://www.postgresql.org/docs/current/sql-createdatabase.html">CREATE DATABASE</a></li>
+            <li><a href="https://www.postgresql.org/docs/current/sql-dropdatabase.html">DROP DATABASE</a></li>
         </ul>
     </li>
-    <li>Chceme založiť databázu pre evidenciu známok, študentov a učiteľov na strednej škole.
-        Potrebujeme evidovať nasledujúce údaje:
+    <li>Chceme založiť databázu pre evidenciu známok, študentov a učiteľov na strednej škole. Potrebujeme evidovať nasledovné:
         <ul>
             <li>Študent --- meno, priezvisko, pohlavie, trieda, dátum narodenia</li>
             <li>Učiteľ --- meno, priezvisko, pohlavie</li>
@@ -359,7 +358,7 @@ ako robit primarne kluce atd.
         <ol>
             <li>Zdvojnásobte váhu všetkých známok, ktorých hodnota začína na "5" --- napíšte dotaz.</li>
             <li>
-                Vypíšte meno študenta, predmet, počet študentových známok z daného predmetu a zoznam týchto známok oddelených čiarkami (skúste použiť funkciu <a href="http://www.postgresql.org/docs/9.4/static/functions-aggregate.html">array_agg</a>, prípadne aj <a href="http://www.postgresql.org/docs/9.1/static/functions-array.html">array_to_string</a>).
+                Vypíšte meno študenta, predmet, počet študentových známok z daného predmetu a zoznam týchto známok oddelených čiarkami (skúste použiť funkciu <a href="https://www.postgresql.org/docs/current/functions-aggregate.html">array_agg</a>, prípadne aj <a href="https://www.postgresql.org/docs/current/functions-array.html">array_to_string</a>).
             </li>
             <li>
                 Vypíšte zoznam študentov a ku každému z nich mená predmetov takých, že z nich študent nemá známku, ale mal by mať (tento predmet je v zozname predmetov jeho triedy).
@@ -376,13 +375,13 @@ ako robit primarne kluce atd.
 </ul>
 
 <hr>
-<h3>Cvičenie  7</h3>
+<h3>Cvičenie 7</h3>
 
 <h4>Window functions</h4>
 <ul>
     <li><a href="07/window_functions.pdf">prezentácia</a></li>
     <li>Vytvorte si lokálnu databázu (SQLite/PostgreSQL) alebo sa pripojte na cvika.dcs.fmph.uniba.sk (návod viď predchádzajúce cvičenia).</li>
-    <li>Pracujeme s databázou zamestnancov (<a href="04/emp.sql">emp.sql</a>). Napíšte (napr. do nového súboru window_emp.sql) nasledujúce SQL dotazy využívajúce window functions:
+    <li>Pracujeme s databázou zamestnancov (<a href="04/emp.sql">emp.sql</a>). Napíšte (napr. do nového súboru window_emp.sql) nasledovné SQL dotazy využívajúce window functions:
         <ol>
             <li>Pre každého zamestnanca nájdite jeho poradové číslo podľa jeho platu (stĺpec salary). Zamestnanci s rovnakým platom majú mať rovnaké poradové číslo.</li>
             <li>Pre každého zamestnanca vypíšte rozdiel jeho platu od priemerného platu v jeho departmente.</li>
@@ -398,7 +397,7 @@ ako robit primarne kluce atd.
 <h4>Prístupové práva</h4>
 <ul>
     <li>dokumentácia: <a href="https://www.postgresql.org/docs/current/sql-grant.html">GRANT</a>, <a href="https://www.postgresql.org/docs/current/sql-revoke.html">REVOKE</a></li>
-    <li>Prihláste sa na cvika.dcs.fmph.uniba.sk (návod viď predchádzajúce cvičenia) a pripojte sa na databázu "test" (<b>psql test</b>).</li>
+    <li>Prihláste sa na cvika.dcs.fmph.uniba.sk (návod viď predchádzajúce cvičenia) a pripojte sa na svoju databázu, ktorá má rovnaké meno ako váš login (<b>psql</b>).</li>
     <li>Užitočné príkazy v psql:<pre>
         \du
         \z tablename
@@ -411,9 +410,9 @@ ako robit primarne kluce atd.
     Spustite <b>psql -U test test</b>, skúste si prezrieť obsah tabuľky test_vasemeno a skúste do nej vložiť nový riadok.</li>
     <li>Upravte testovacej role práva na SELECT tak, aby mala možnosť prezerať si v tabuľke test_vasemeno len obsah stĺpca t.</li>
     <li>Povoľte spolužiakovi vkladať do tabuľky test_vasemeno riadky tak, aby mohol toto oprávnenie prideliť iným. Vyskúšajte: nech pridelí toto oprávnenie role test. Potom mu odoberte možnosť prideliť toto oprávnenie iným (REVOKE GRANT OPTION FOR) tak, aby stále sám mohol vkladať riadky. Požiadajte ho, nech vyskúša, či to funguje.</li>
-    <li>Vyskúšajte možnosť kaskádovitého odobratia oprávnenia (pozri CASCADE na stránke <a href="http://www.postgresql.org/docs/9.1/static/sql-revoke.html">http://www.postgresql.org/docs/9.1/static/sql-revoke.html</a>).</li>
+    <li>Vyskúšajte možnosť kaskádovitého odobratia oprávnenia (pozri CASCADE na stránke <a href="https://www.postgresql.org/docs/current/sql-revoke.html">https://www.postgresql.org/docs/current/sql-revoke.html</a>).</li>
     <li>Odoberte spolužiakom a testovacej role všetky oprávnenia, ktoré ste im udelili (REVOKE ALL PRIVILEGES FROM).</li>
-    <li>Zbežne si pozrite <a href="https://www.postgresql.org/docs/9.1/auth-methods.html">možnosti autentifikácie</a> pri prihlasovaní k databáze, aby ste si vytvorili predstavu o súčasných technológiách. (Nie, nebudeme to vyžadovať na žiadnej skúške.)</li>
+    <li>Zbežne si pozrite <a href="https://www.postgresql.org/docs/current/auth-methods.html">možnosti autentifikácie</a> pri prihlasovaní k databáze, aby ste si vytvorili predstavu o súčasných technológiách. (Nie, nebudeme to vyžadovať na žiadnej skúške.)</li>
 </ul>
 
 <hr>
@@ -426,7 +425,7 @@ ako robit primarne kluce atd.
     <li>Napíšte rekurzívny dotaz, ktorý vypočíta hodnotu n! (faktoriál) pre n = 10.</li>
     <li>Napíšte rekurzívny dotaz, ktorý vypočíta hodnotu 30. Fibonacciho čísla.</li>
     <li>Uvažujme databázu zamestnancov, ktorú sme používali na predošlých cvičeniach. Nájdite ku každému manažérovi zoznam jeho podriadených a ku každému podriadenému uveďte, či je priamy alebo nepriamy.</li>
-    <li>Vytvorte si databázu ciest medzi mestami (<a href="06/world.sql">roads.sql</a>, importovať ju možno príkazom <code>psql -f roads.sql</code>) a napíšte dotaz, ktorý zistí,
+    <li>Vytvorte si databázu ciest medzi mestami (<a href="06/roads.sql">roads.sql</a>, importovať ju možno príkazom <code>psql -f roads.sql</code>) a napíšte dotaz, ktorý zistí,
         <ol>
             <li>odkiaľ sa dá dostať do Ríma;</li>
             <li>odkiaľ sa dá dostať do Ríma po prejdení najviac 1000 km.</li>
@@ -516,7 +515,7 @@ ako robit primarne kluce atd.
 <h4>PostgreSQL</h4>
 <ul>
     <li>Ako databázový server budeme používať PostgreSQL. Môžete si ho nainštalovať na vlastnom počítači alebo využiť server cvika.dcs.fmph.uniba.sk, kde je databáza emp už vytvorená (jej názov je zhodný s prihlasovacím menom užívateľa).</li>
-    <li>Dokumentácia PostgreSQL: <a href="http://www.postgresql.org/docs/current/interactive/index.html">http://www.postgresql.org/docs/current/interactive/index.html</a></li>
+    <li>Dokumentácia PostgreSQL: <a href="https://www.postgresql.org/docs/current/index.html">https://www.postgresql.org/docs/current/index.html</a></li>
     <li>Pripojte sa cez ssh na cvika.dcs.fmph.uniba.sk (username aj password ako do AISu) v dvoch oknách.</li>
     <li>V jednom okne editujeme súbor so zadaním, napr. <b>vim queries.sql</b>. Tento súbor si stiahnite napr. pomocou <b>wget &lt;url&gt;</b>.</li>
     <li>V druhom okne spúšťame výpočet dotazov príkazom
@@ -535,7 +534,7 @@ ako robit primarne kluce atd.
             <li><b>\db</b> --- zobrazí zoznam databáz
             <li><b>\d</b> --- zobrazí zoznam tabuliek v databáze
             <li><b>\d dept</b>, <b>\d+ dept</b> --- zobrazí štruktúru tabuľky
-            <li>dokumentácia k psql: <a href="http://www.postgresql.org/docs/current/static/app-psql.html">http://www.postgresql.org/docs/current/static/app-psql.html</a></li>
+            <li>dokumentácia k psql: <a href="https://www.postgresql.org/docs/current/app-psql.html">https://www.postgresql.org/docs/current/app-psql.html</a></li>
         </ul>
     </li>
     <li>Tento nástroj je užitočný pre rýchle preverenie stavu databázy a debugovanie (napr. vytvorenie a prezeranie dočasných tabuliek).</li>
@@ -582,7 +581,7 @@ ako robit primarne kluce atd.
 
 <ul>
     <li>Na prvé pokusy využijeme online prostredie pre <a href="https://swish.swi-prolog.org/">SWI-Prolog</a>.</li>
-    <li><a href="prolog.pdf">prezentácia</a> (prelistujte si prípadne aj <a href="https://staff.fnwi.uva.nl/u.endriss/teaching/prolog/prolog.pdf">obsiahlejší nenáročný materiál</a>)</li>
+    <li><a href="01/prolog.pdf">prezentácia</a> (prelistujte si prípadne aj <a href="https://staff.fnwi.uva.nl/u.endriss/teaching/prolog/prolog.pdf">obsiahlejší nenáročný materiál</a>)</li>
     <li>Úlohy:
         <ol>
             <li>Zadefinujte niekoľko faktov o rodinných vzťahoch pomocou predikátov <i>male/1</i>, <i>female/1</i>, <i>parent/2</i> (číslo udáva aritu).</li>

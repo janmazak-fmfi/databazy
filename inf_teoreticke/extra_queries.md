@@ -1,6 +1,6 @@
 # Extra queries
 
-Some of the queries have solutions. Click on a specific query language to reveal the solution.
+Each query has an SQL solution. Expand a solution to see it. The SQL examples assume that attributes do not contain `NULL`.
 
 Note: datalog uses syntax from Prolog, i.e. `:-` instead of arrow and `\+` for negation.
 
@@ -24,6 +24,17 @@ Queries:
     ```
     </details>
 
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        SELECT DISTINCT p.Trousers
+        FROM price p
+        JOIN wears w ON w.Trousers = p.Trousers
+        WHERE p.Amount < 20 AND w.How_many_times >= 2;
+    ```
+    </details>
+
 * people that wear at least two different trousers with price above 100
 
     <details>
@@ -34,6 +45,35 @@ Queries:
             wears(P, T1, H1), H1 > 0, price(T1, A1), A1 > 100,
             wears(P, T2, H2), H2 > 0, price(T2, A2), A2 > 100,
             \+ T1 = T2.
+    ```
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        SELECT w.Person
+        FROM wears w
+        JOIN price p ON p.Trousers = w.Trousers
+        WHERE w.How_many_times > 0 AND p.Amount > 100
+        GROUP BY w.Person
+        HAVING COUNT(DISTINCT w.Trousers) >= 2;
+    ```
+    </details>
+
+    <details>
+    <summary>SQL (self-join)</summary>
+
+    ```sql
+        WITH expensive_wear AS (
+            SELECT w.Person, w.Trousers
+            FROM wears w
+            JOIN price p ON p.Trousers = w.Trousers
+            WHERE w.How_many_times > 0 AND p.Amount > 100
+        )
+        SELECT DISTINCT a.Person
+        FROM expensive_wear a
+        JOIN expensive_wear b ON b.Person = a.Person AND b.Trousers <> a.Trousers;
     ```
     </details>
 
@@ -58,6 +98,16 @@ Queries:
     ```
     </details>
 
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        SELECT Who FROM cooks
+        EXCEPT
+        SELECT Who FROM eats;
+    ```
+    </details>
+
 * people cooking a unique meal that no one else cooks
 
     <details>
@@ -66,6 +116,20 @@ Queries:
     ```
         cooked_by_two(J) :- cooks(A, J), cooks(B, J), \+ A = B.
         answer(A) :- cooks(A, J), \+ cooked_by_two(J).
+    ```
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        SELECT DISTINCT c.Who
+        FROM cooks c
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM cooks other
+            WHERE other.Meal = c.Meal AND other.Who <> c.Who
+        );
     ```
     </details>
 
@@ -80,6 +144,22 @@ Queries:
     ```
     </details>
 
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        WITH shared_meals AS (
+            SELECT Meal
+            FROM cooks
+            GROUP BY Meal
+            HAVING COUNT(DISTINCT Who) = (SELECT COUNT(DISTINCT Who) FROM cooks)
+        )
+        SELECT DISTINCT c.Who
+        FROM cooks c
+        JOIN shared_meals m ON m.Meal = c.Meal;
+    ```
+    </details>
+
 * meals that are cooked by someone, but eaten by no one who cooks
 
     <details>
@@ -88,6 +168,18 @@ Queries:
     ```
         answer(M) :- cooks(_, M), \+ eaten(M).
         eaten(M) :- eats(X, M), cooks(X, _).
+    ```
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        SELECT Meal FROM cooks
+        EXCEPT
+        SELECT e.Meal
+        FROM eats e
+        JOIN cooks c ON c.Who = e.Who;
     ```
     </details>
 
@@ -103,6 +195,29 @@ Queries:
     ```
     </details>
 
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        WITH non_cooks AS (
+            SELECT Who FROM eats
+            EXCEPT
+            SELECT Who FROM cooks
+        )
+        SELECT DISTINCT e.Meal
+        FROM eats e
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM non_cooks n
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM eats meal_eater
+                WHERE meal_eater.Who = n.Who AND meal_eater.Meal = e.Meal
+            )
+        );
+    ```
+    </details>
+
 * meals that are cooked, but not by Simon
 
     <details>
@@ -110,6 +225,16 @@ Queries:
 
     ```
         answer(M) :- cooks(_, M), \+ cooks(simon, M).
+    ```
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        SELECT Meal FROM cooks
+        EXCEPT
+        SELECT Meal FROM cooks WHERE Who = 'simon';
     ```
     </details>
 
@@ -121,6 +246,30 @@ Queries:
     ```
         answer(M) :- cooks(_, M), \+ cooks(simon, M), \+ not_cooked(M).
         not_cooked(M) :- cooks(_, M), \+ cooks(X, M), cooks(X, _), X != simon.
+    ```
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        WITH other_cooks AS (
+            SELECT DISTINCT Who
+            FROM cooks
+            WHERE Who <> 'simon'
+        )
+        SELECT DISTINCT c.Meal
+        FROM cooks c
+        WHERE NOT EXISTS (
+            SELECT 1 FROM cooks s WHERE s.Who = 'simon' AND s.Meal = c.Meal
+        )
+        AND NOT EXISTS (
+            SELECT 1
+            FROM other_cooks o
+            WHERE NOT EXISTS (
+                SELECT 1 FROM cooks cc WHERE cc.Who = o.Who AND cc.Meal = c.Meal
+            )
+        );
     ```
     </details>
 
@@ -136,6 +285,24 @@ Queries:
     ```
     </details>
 
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        WITH popular_meals AS (
+            SELECT Meal
+            FROM eats
+            GROUP BY Meal
+            HAVING COUNT(DISTINCT Who) >= 2
+        )
+        SELECT Who FROM cooks
+        EXCEPT
+        SELECT c.Who
+        FROM cooks c
+        JOIN popular_meals m ON m.Meal = c.Meal;
+    ```
+    </details>
+
 * those that eat all meals cooked by exactly one or two persons and eat at least something
 
     <details>
@@ -145,8 +312,30 @@ Queries:
         cooked_by_three(M) :-
             cooks(A1, M), cooks(A2, M), cooks(A3, M),
             \+ A1 = A2, \+ A2 = A3, \+ A3 = A1.
-        fails_to_eat(A) :- eats(A, _), \+ eats(A, M), cooked(_, M), \+ cooked_by_three(M).
+        fails_to_eat(A) :- eats(A, _), cooks(_, M), \+ eats(A, M), \+ cooked_by_three(M).
         answer(A) :- eats(A, _), \+ fails_to_eat(A).
+    ```
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        WITH required_meals AS (
+            SELECT Meal
+            FROM cooks
+            GROUP BY Meal
+            HAVING COUNT(DISTINCT Who) BETWEEN 1 AND 2
+        )
+        SELECT DISTINCT e.Who
+        FROM eats e
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM required_meals r
+            WHERE NOT EXISTS (
+                SELECT 1 FROM eats x WHERE x.Who = e.Who AND x.Meal = r.Meal
+            )
+        );
     ```
     </details>
 
@@ -177,18 +366,18 @@ Queries:
     <summary>SQL</summary>
 
     ```sql
-        SELECT Student
+        SELECT DISTINCT e.Student
         FROM enrolled e
         WHERE NOT EXISTS (
             SELECT 1
             FROM passed p
             WHERE p.Student = e.Student
-        )
+        );
 
         /* another solution */
         SELECT Student FROM enrolled
         EXCEPT
-        SELECT Student FROM passed
+        SELECT Student FROM passed;
     ```
     </details>
 
@@ -207,25 +396,28 @@ Queries:
     <summary>SQL</summary>
 
     ```sql
-        SELECT Student
+        SELECT DISTINCT e.Student
         FROM enrolled e
         WHERE NOT EXISTS (
             SELECT 1
             FROM enrolled e2
             WHERE e2.Student <> e.Student
                 AND e2.Course = e.Course
-        )
+        );
 
         /* another solution */
-        SELECT Student FROM enrolled e
-        WHERE NOT EXISTS (
-            SELECT 1 FROM enrolled e1, enrolled e2
-            WHERE e1.Course = e.Course AND e1.Student <> e2.Student
-        )
+        SELECT DISTINCT e.Student
+        FROM enrolled e
+        WHERE e.Course IN (
+            SELECT Course
+            FROM enrolled
+            GROUP BY Course
+            HAVING COUNT(DISTINCT Student) = 1
+        );
     ```
     </details>
 
-* courses that are so far failed by no student except one (i.e. out of those students that received a grade from the course)
+* courses that exactly one student has failed
 
     <details>
     <summary>datalog</summary>
@@ -236,7 +428,18 @@ Queries:
     ```
     </details>
 
-* courses that are failed by no student except one (of all students that are enrolled)
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        SELECT Course
+        FROM failed
+        GROUP BY Course
+        HAVING COUNT(DISTINCT Student) = 1;
+    ```
+    </details>
+
+* courses that exactly one of their enrolled students has failed
 
     <details>
     <summary>datalog</summary>
@@ -259,7 +462,7 @@ Queries:
         FROM failed f
         JOIN enrolled e ON f.Student = e.Student AND f.Course = e.Course
         GROUP BY f.Course
-        HAVING COUNT(f.Student) = 1;
+        HAVING COUNT(DISTINCT f.Student) = 1;
     ```
     </details>
 
@@ -272,6 +475,29 @@ Queries:
         answer(C) :- passed(_, C), \+ not_passed_when_it_should(C).
         not_passed_when_it_should(C) :- enrolled(X, _), \+ teaches_something(X), \+ passed(X, C), passed(_, C).
         teaches_something(X) :- teaches(X, _).
+    ```
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        WITH non_teaching_students AS (
+            SELECT Student FROM enrolled
+            EXCEPT
+            SELECT Professor FROM teaches
+        )
+        SELECT DISTINCT p.Course
+        FROM passed p
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM non_teaching_students s
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM passed pp
+                WHERE pp.Student = s.Student AND pp.Course = p.Course
+            )
+        );
     ```
     </details>
 
@@ -290,6 +516,37 @@ Queries:
     ```
     Notice how we had to include two positive contexts that were not mentioned in the original query
     (i.e. the query would need additional clarification to be precise, despite sounding complete).
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    Here, “all courses” means courses with at least one enrollment. Students are drawn from `enrolled`.
+
+    ```sql
+        WITH students_in_all_courses AS (
+            SELECT Student
+            FROM enrolled
+            GROUP BY Student
+            HAVING COUNT(DISTINCT Course) = (SELECT COUNT(DISTINCT Course) FROM enrolled)
+        ),
+        required_students AS (
+            SELECT Student FROM students_in_all_courses
+            EXCEPT
+            SELECT Professor FROM teaches
+        )
+        SELECT DISTINCT p.Course
+        FROM passed p
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM required_students s
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM passed pp
+                WHERE pp.Student = s.Student AND pp.Course = p.Course
+            )
+        );
+    ```
     </details>
 
 * instructors whose classes consistently attract students with flawless academic records (i.e., find professors such that for every course they teach, there exists at least one student enrolled who has passed every course they have ever been enrolled in)
@@ -375,7 +632,7 @@ Queries:
     <summary>SQL</summary>
 
     ```sql
-        SELECT o1.Who
+        SELECT DISTINCT o1.Who
         FROM owns o1
         WHERE o1.Item = 'chair'
         AND EXISTS (
@@ -411,7 +668,7 @@ Queries:
     ```
     </details>
 
-* persons who own all furniture except 'table'
+* persons who own every item of furniture other than 'table' (they may also own 'table')
 
     <details>
     <summary>datalog</summary>
@@ -472,7 +729,7 @@ Queries:
     ```
     </details>
 
-* persons who own every item that 'john' owns (and are not 'john')
+* persons other than 'john' who own at least one item and own every item that 'john' owns
 
     <details>
     <summary>datalog</summary>
@@ -489,9 +746,8 @@ Queries:
 
     ```sql
         SELECT DISTINCT p.Who
-        FROM person p
+        FROM owns p
         WHERE p.Who != 'john'
-        AND EXISTS (SELECT 1 FROM owns o WHERE o.Who = p.Who) -- must own something
         AND NOT EXISTS (
             SELECT 1
             FROM owns johns_owns
@@ -524,9 +780,8 @@ Queries:
         FROM furniture f
         WHERE NOT EXISTS (
             SELECT 1
-            FROM person p
-            WHERE (EXISTS (SELECT 1 FROM owns WHERE Who = p.Who))
-            AND NOT EXISTS (
+            FROM owns p
+            WHERE NOT EXISTS (
                 SELECT 1 FROM owns o WHERE o.Item = f.Item AND o.Who = p.Who
             )
         );
@@ -742,6 +997,22 @@ Queries:
     ```
     </details>
 
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        WITH solo_projects AS (
+            SELECT Project
+            FROM involved
+            GROUP BY Project
+            HAVING COUNT(DISTINCT Who) = 1
+        )
+        SELECT DISTINCT i.Who
+        FROM involved i
+        JOIN solo_projects s ON s.Project = i.Project;
+    ```
+    </details>
+
 * people involved in all projects where someone earns 1000 (and are involved somewhere)
 
     <details>
@@ -751,6 +1022,20 @@ Queries:
         works_on(A, P) :- involved(A, P, _).
         misses_project(A) :- involved(_, P, 1000), \+ works_on(A, P).
         answer(A) :- involved(A, _, _), \+ misses_project(A).
+    ```
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        SELECT DISTINCT i.Who
+        FROM involved i
+        WHERE NOT EXISTS (
+            SELECT Project FROM involved WHERE Salary = 1000
+            EXCEPT
+            SELECT p.Project FROM involved p WHERE p.Who = i.Who
+        );
     ```
     </details>
 
@@ -766,6 +1051,22 @@ Queries:
     ```
     </details>
 
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        SELECT Who FROM involved
+        EXCEPT
+        SELECT i.Who
+        FROM involved i
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM involved better_paid
+            WHERE better_paid.Project = i.Project AND better_paid.Salary > i.Salary
+        );
+    ```
+    </details>
+
 * people who are involved in projects where everyone earns the same salary
 
     <details>
@@ -774,6 +1075,22 @@ Queries:
     ```
         different_salaries(P) :- involved(_, P, S1), involved(_, P, S2), \+ S1 = S2.
         answer(A) :- involved(A, P, _), \+ different_salaries(P).
+    ```
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        WITH uniform_projects AS (
+            SELECT Project
+            FROM involved
+            GROUP BY Project
+            HAVING MIN(Salary) = MAX(Salary)
+        )
+        SELECT DISTINCT i.Who
+        FROM involved i
+        JOIN uniform_projects u ON u.Project = i.Project;
     ```
     </details>
 
@@ -786,6 +1103,24 @@ Queries:
         different_salaries(P) :- involved(_, P, S1), involved(_, P, S2), S1 \= S2.
         works_in_wrong_project(A) :- involved(A, P, _), different_salaries(P).
         answer(A) :- involved(A, _, _), \+ works_in_wrong_project(A).
+    ```
+    </details>
+
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        WITH mixed_pay_projects AS (
+            SELECT Project
+            FROM involved
+            GROUP BY Project
+            HAVING MIN(Salary) <> MAX(Salary)
+        )
+        SELECT Who FROM involved
+        EXCEPT
+        SELECT i.Who
+        FROM involved i
+        JOIN mixed_pay_projects m ON m.Project = i.Project;
     ```
     </details>
 
@@ -803,6 +1138,26 @@ Queries:
     ```
     </details>
 
+    <details>
+    <summary>SQL</summary>
+
+    ```sql
+        WITH uniform_projects AS (
+            SELECT Project
+            FROM involved
+            GROUP BY Project
+            HAVING MIN(Salary) = MAX(Salary)
+        )
+        SELECT DISTINCT i.Who
+        FROM involved i
+        WHERE NOT EXISTS (
+            SELECT Project FROM uniform_projects
+            EXCEPT
+            SELECT p.Project FROM involved p WHERE p.Who = i.Who
+        );
+    ```
+    </details>
+
 ---
 
 Database:
@@ -812,7 +1167,7 @@ Database:
     navstivil(I, P, K)
     vypil(I, A, M)
 ```
-Abbreviated attributes: `P = Pijan, A = Alkohol, K = krcma, I = Id_navstevy, M = Mnozstvo`. Assume that `Mnozstvo` is always positive. In `navstivil` and `vypil`, the attribute `I` uniquely identifies the visit of a particular `Pijan` in a particular `Krcma` (there are no group visits). There are no NULLs in the database.
+Abbreviated attributes: `P = Pijan, A = Alkohol, K = krcma, I = Id_navstevy, M = Mnozstvo`. In `navstivil` and `vypil`, `I` identifies the visit of a particular `Pijan` in a particular `Krcma` (there are no group visits). In `vypil`, `M` is the total amount of a particular alcohol consumed during the visit and is always positive.
 
 Queries:
 
@@ -831,13 +1186,13 @@ Queries:
     <summary>SQL</summary>
 
     ```sql
-        SELECT l.P
+        SELECT DISTINCT l.P
         FROM lubi l
         WHERE NOT EXISTS (
             SELECT 1
             FROM navstivil n, vypil v
             WHERE n.I = v.I AND n.P = l.P
-        )
+        );
     ```
     </details>
 
@@ -863,7 +1218,7 @@ Queries:
             SELECT A
             FROM lubi
             GROUP BY A
-            HAVING COUNT(P) >= 2
+            HAVING COUNT(DISTINCT P) >= 2
         )
         SELECT DISTINCT c.K
         FROM capuje c
@@ -886,21 +1241,21 @@ Queries:
             SELECT A
             FROM lubi
             GROUP BY A
-            HAVING COUNT(P) >= 2
+            HAVING COUNT(DISTINCT P) >= 2
         ),
         pub_special_drinks AS (
-            -- 2. Find each time a "special" alcohol was served in any pub
+            -- 2. Find the "special" alcohols drunk in each pub.
             SELECT DISTINCT n.K, v.A
             FROM navstivil n
             JOIN vypil v ON n.I = v.I
             JOIN special_alcohols sa ON v.A = sa.A
         )
-        -- 3. Find pubs where the count of distinct special drinks served
-        --    is equal to the total number of special drinks that exist.
-        SELECT K
-        FROM pub_special_drinks
-        GROUP BY K
-        HAVING COUNT(A) = (SELECT COUNT(A) FROM special_alcohols);
+        -- 3. Keep pubs that serve something even when there are no special alcohols.
+        SELECT c.K
+        FROM (SELECT DISTINCT K FROM capuje) c
+        LEFT JOIN pub_special_drinks d ON d.K = c.K
+        GROUP BY c.K
+        HAVING COUNT(d.A) = (SELECT COUNT(*) FROM special_alcohols);
     ```
     </details>
 
@@ -982,16 +1337,12 @@ Queries:
               WHERE n.K = c.K AND v.A = c.A
             )
           )
-        -- 2. Find drinkers who like EVERY alcohol from the special_alcohols set.
+        -- 2. Keep each drinker who likes something, even if the required set is empty.
         SELECT l.P
         FROM lubi l
-            JOIN special_alcohols sa ON l.A = sa.A
+        LEFT JOIN special_alcohols sa ON l.A = sa.A
         GROUP BY l.P
-        -- The HAVING clause is the key: it ensures the drinker likes ALL of them.
-        HAVING COUNT(l.A) = (
-            SELECT COUNT(A)
-            FROM special_alcohols
-        );
+        HAVING COUNT(DISTINCT sa.A) = (SELECT COUNT(*) FROM special_alcohols);
     ```
     </details>
 
@@ -1012,29 +1363,26 @@ Queries:
     <summary>SQL</summary>
 
     ```sql
-        SELECT n.P
-        FROM navstivil n, vypil v
-        WHERE n.I = v.I AND NOT EXISTS (
+        SELECT DISTINCT n.P
+        FROM navstivil n
+        WHERE NOT EXISTS (
             SELECT 1
             FROM navstivil n2
             WHERE n2.P = n.P AND NOT EXISTS (
                 SELECT 1
                 FROM vypil v2
-                WHERE v2.I = n2.I and v2.M >= 1
+                WHERE v2.I = n2.I AND v2.M >= 1
             )
-        )
+        );
 
         /* another solution */
+        SELECT P FROM navstivil
+        EXCEPT
         SELECT n.P
-        FROM navstivil n, vypil v
-        WHERE n.I = v.I AND NOT EXISTS (
-            -- funguje za predpokladu, ze pri kazdej navsteve bol vypity aspon 1 alkohol
-            SELECT 1
-            FROM navstivil n2 JOIN vypil v2 ON n2.I = v2.I
-            WHERE n2.P = n.P
-            GROUP BY n2.I
-            HAVING MAX(v2.M) < 1
-        )
+        FROM navstivil n
+        LEFT JOIN vypil v ON v.I = n.I
+        GROUP BY n.P, n.I
+        HAVING COALESCE(MAX(v.M), 0) < 1;
     ```
     </details>
 

@@ -91,7 +91,7 @@ v0.8.1
 
 POZOR --- materiál je nekompletný a môže obsahovať rôzne chyby a nezmysly.
 
-(Budem vďačný za návrhy na zlepšenia: {\tt mazak@dcs.fmph.uniba.sk}.)
+(Budem vďačný za návrhy na zlepšenia: {\tt jan.mazak@fmph.uniba.sk}.)
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Dotazovacie jazyky}
@@ -447,18 +447,17 @@ V príkladoch uvádzame správne a niekedy i nesprávne riešenia (červená far
 \small
 \begin{verbatim}
 SELECT DISTINCT l.A
-FROM l
+FROM lubi l
 WHERE NOT EXISTS (
     SELECT 1
-    FROM c
-    /* c.K nenavstivil Fero a necapuje l.A */
+    FROM capuje c
     WHERE NOT EXISTS (
         SELECT 1
-        FROM n
+        FROM navstivil n
         WHERE n.K = c.K AND n.P = 'Fero'
     ) AND NOT EXISTS (
         SELECT 1
-        FROM c c2
+        FROM capuje c2
         WHERE c2.K = c.K AND c2.A = l.A
     )
 );
@@ -467,7 +466,7 @@ WHERE NOT EXISTS (
 \begin{minipage}[t]{0.49\textwidth}
 \small
 \begin{verbatim}
-CREATE TEMPORARY TABLE krcmyBezFera AS (
+WITH krcmyBezFera AS (
     SELECT c.K
     FROM capuje c
     WHERE NOT EXISTS (
@@ -475,15 +474,15 @@ CREATE TEMPORARY TABLE krcmyBezFera AS (
         FROM navstivil n
         WHERE n.K = c.K AND n.P = 'Fero'
     )
-);
+)
 SELECT DISTINCT l.A
-FROM l
+FROM lubi l
 WHERE NOT EXISTS (
     SELECT 1
     FROM krcmyBezFera kbf
     WHERE NOT EXISTS (
         SELECT 1
-        FROM c
+        FROM capuje c
         WHERE c.K = kbf.K AND c.A = l.A
     )
 );
@@ -680,7 +679,7 @@ SELECT DISTINCT pln.P
 FROM pocetLubenychNecapovanych pln
 WHERE NOT EXISTS (
     SELECT 1
-    FROM pln pln2
+    FROM pocetLubenychNecapovanych pln2
     WHERE pln.pocet < pln2.pocet
 );
 \end{verbatim}
@@ -741,44 +740,46 @@ SELECT COUNT(DISTINCT n.P)
 Vytvorte zoznam úspešných pijanov a vypočítajte ich podiel medzi všetkými pijanmi.}\\[5mm]
 \begin{minipage}[t]{0.49\textwidth}
 \begin{verbatim}
+CREATE TEMPORARY TABLE uspesni AS
 WITH neuspesni AS (
     SELECT n.P
-    FROM n
+    FROM navstivil n
     WHERE NOT EXISTS (
-        SELECT 1 FROM c
-        JOIN l ON l.P = n.P AND l.A = c.A
+        SELECT 1 FROM capuje c
+        JOIN lubi l ON l.P = n.P AND l.A = c.A
         WHERE c.K = n.K
     )
 )
-CREATE TEMPORARY TABLE uspesni AS (
-    SELECT DISTINCT P FROM n
-    EXCEPT
-    SELECT P FROM neuspesni
-);
-SELECT (SELECT COUNT(P) FROM uspesni)
-    / (SELECT COUNT(DISTINCT P) FROM n);
+SELECT P FROM navstivil
+EXCEPT
+SELECT P FROM neuspesni;
+
+SELECT P FROM uspesni;
+SELECT 1.0 * (SELECT COUNT(*) FROM uspesni)
+    / NULLIF(COUNT(DISTINCT P), 0) AS Podiel
+FROM navstivil;
 \end{verbatim}
 \end{minipage}
 \begin{minipage}[t]{0.49\textwidth}
 \begin{verbatim}
-CREATE TEMPORARY TABLE uspesni AS (
-    SELECT DISTINCT P
-    FROM n
-    WHERE NOT EXISTS (
-        SELECT 1
-        FROM n n2
-        WHERE n2.P = n.P
-        AND NOT EXISTS (
-            SELECT 1
-            FROM c, l
-            WHERE c.K = n2.K
-            AND l.A = c.A
-            AND l.P = n.P
-        )
+CREATE TEMPORARY TABLE uspesni AS
+SELECT DISTINCT n.P
+FROM navstivil n
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM navstivil n2
+    WHERE n2.P = n.P
+    AND NOT EXISTS (
+        SELECT 1 FROM capuje c
+        JOIN lubi l ON l.A = c.A
+        WHERE c.K = n2.K AND l.P = n.P
+    )
 );
-SELECT COUNT(DISTINCT u.P) /
-       COUNT(DISTINCT n.P)
-FROM n, uspesni u;
+
+SELECT P FROM uspesni;
+SELECT 1.0 * (SELECT COUNT(*) FROM uspesni)
+    / NULLIF(COUNT(DISTINCT P), 0) AS Podiel
+FROM navstivil;
 \end{verbatim}
 \end{minipage}
 \end{problem}
@@ -817,26 +818,22 @@ GROUP BY
 {\bf Vypočítajte celkové tržby T za predaj najobľúbenejšieho alkoholu A (t.\,j. takého, ktorý ľúbi najviac pijanov --- ak je takých viac, počítame tržby osobitne pre každý z nich); vo výsledku dvojice [A, T].}\\[5mm]
 \begin{minipage}{0.49\textwidth}
 \begin{verbatim}
-CREATE TEMPORARY TABLE alcohol_count AS (
-    SELECT A, COUNT(P) as pocet
-    FROM l
-    GROUP BY l.A
-);
-
-CREATE TEMPORARY TABLE najoblub AS (
-    SELECT ac.A
-    FROM alcohol_count AS ac
-    WHERE ac.pocet = (
-        SELECT MAX(a.pocet)
-        FROM alcohol_count AS a
-    )
-);
-
-SELECT v.A, SUM(v.M * c.C)
-FROM v JOIN n ON n.I = v.I
-    JOIN c ON c.A = v.A AND c.K = n.K
-    JOIN najoblub AS na ON na.A = v.A
-GROUP BY v.A
+WITH pocty AS (
+    SELECT A, COUNT(DISTINCT P) AS Pocet
+    FROM lubi
+    GROUP BY A
+),
+trzby AS (
+    SELECT v.A, SUM(v.M * c.C) AS T
+    FROM vypil v
+    JOIN navstivil n ON n.I = v.I
+    JOIN capuje c ON c.K = n.K AND c.A = v.A
+    GROUP BY v.A
+)
+SELECT p.A, COALESCE(t.T, 0) AS T
+FROM pocty p
+LEFT JOIN trzby t ON t.A = p.A
+WHERE p.Pocet = (SELECT MAX(Pocet) FROM pocty);
 \end{verbatim}
 \end{minipage}
 \begin{minipage}{0.49\textwidth}
@@ -860,12 +857,13 @@ WITH priemery AS (
     FROM capuje c
     GROUP BY c.A
 )
-SELECT n1.P
+SELECT DISTINCT n1.P
 FROM navstivil n1, vypil v1
 WHERE n1.I = v1.I AND NOT EXISTS (
     SELECT 1
     FROM navstivil n2, vypil v2, priemery p, capuje c
-    WHERE n2.I = v2.I AND c.K = n2.K AND c.A = v2.A AND n2.P = n1.P AND p.A = c.A AND c.C >= p.priemer
+    WHERE n2.I = v2.I AND c.K = n2.K AND c.A = v2.A
+        AND n2.P = n1.P AND p.A = c.A AND c.C >= p.priemer
 )
 \end{verbatim}
 
@@ -898,8 +896,11 @@ WITH lubi_v_krcme(K, P) AS (
     JOIN lubi l ON n.P = l.P AND c.A = l.A
 ),
 vsetci_navstevnici(K, P) AS (
-    SELECT DISTINCT K, P
-    FROM navstivil
+    SELECT DISTINCT n.K, n.P
+    FROM navstivil n
+    WHERE EXISTS (
+        SELECT 1 FROM capuje c WHERE c.K = n.K
+    )
 ),
 pocty AS (
     SELECT
@@ -923,58 +924,48 @@ WHERE (pocet_vsetci - pocet_lubi) > pocet_lubi;
 
 \begin{minipage}[t]{0.49\textwidth}
 \begin{verbatim}
-CREATE TEMPORARY TABLE prepil (
+WITH prepil AS (
+    SELECT n.P, n.K, SUM(v.M * c.C) AS Suma
+    FROM navstivil n, capuje c, vypil v
+    WHERE n.I = v.I AND c.A = v.A AND n.K = c.K
+    GROUP BY n.P, n.K
+),
+dvojice AS (
+    SELECT p1.P, p1.K AS K1, p2.K AS K2,
+        p1.Suma + p2.Suma AS Sucet
+    FROM prepil p1, prepil p2
+    WHERE p1.P = p2.P AND p1.K <> p2.K
+)
+SELECT n.P
+FROM navstivil n JOIN vypil v ON n.I = v.I
+EXCEPT
+SELECT p.P
+FROM prepil p, dvojice d
+WHERE p.P = d.P
+    AND p.K <> d.K1 AND p.K <> d.K2
+    AND p.Suma > d.Sucet;
+\end{verbatim}
+\end{minipage}
+\begin{minipage}[t]{0.49\textwidth}
+\begin{verbatim}
+WITH prepil AS (
     SELECT n.P, n.K, SUM(v.M * c.C) AS Suma
     FROM navstivil n, capuje c, vypil v
     WHERE n.I = v.I AND c.A = v.A AND n.K = c.K
     GROUP BY n.P, n.K
 )
-
-CREATE TEMPORARY TABLE dvojice (
-    SELECT p1.P, p1.K AS K1, p2.K AS K2,
-        (p1.Suma + p2.Suma) AS Sucet
-    FROM prepil p1, prepil p2
-    WHERE p1.P = p2.P AND p1.K != p2.K
-)
-
-CREATE TEMPORARY TABLE zli_pijani (
-    SELECT DISTINCT p.P
-    FROM prepil p, dvojice d
-    WHERE p.P = d.P
-        AND p.K != d.K1 AND p.K != d.K2
-        AND p.Suma > p.Sucet
-)
-
 SELECT DISTINCT n.P
-FROM navstivil n, vypil v
-WHERE n.I = v.I
-EXCEPT (SELECT P from zli_pijani)
-\end{verbatim}
-\end{minipage}
-\begin{minipage}[t]{0.49\textwidth}
-\begin{verbatim}
-CREATE TEMPORARY TABLE P_celkove_prepil_v_K AS (
-    SELECT n.P, n.K, SUM(v.M*c.C) AS cena
-    FROM navstivil AS n, capuje AS c, vypil AS v
-    WHERE n.I=v.I AND
-          n.K=c.K AND
-          c.A=v.A
-    GROUP BY n.P, n.K
-);
-
-SELECT n.P
-FROM n, v
-WHERE n.I = v.I AND NOT EXISTS (
+FROM navstivil n JOIN vypil v ON n.I = v.I
+WHERE NOT EXISTS (
     SELECT 1
-    FROM P_celkove_prepil_v_K AS b1,
-        P_celkove_prepil_v_K AS b2,
-        P_celkove_prepil_v_K AS b3
-    WHERE b1.cena > b2.cena + b3.cena AND
-        b2.K <> b3.K AND
-        b1.P = n.P AND
-        b2.P = n.P AND
-        b3.P = n.P
-)
+    FROM prepil p1
+    JOIN prepil p2 ON p1.P = p2.P
+        AND p1.K <> p2.K
+    JOIN prepil p3 ON p1.P = p3.P
+        AND p1.K <> p3.K AND p2.K <> p3.K
+    WHERE p1.P = n.P
+        AND p1.Suma > p2.Suma + p3.Suma
+);
 \end{verbatim}
 \end{minipage}
 
@@ -1006,8 +997,8 @@ Najprv alkoholy, ktoré ľúbi aspoň niekto a ľúbia ich všetci pijani (čo n
 
 \begin{minipage}[t]{0.49\textwidth}
 \begin{verbatim}
-CREATE TEMPORARY TABLE spravne_alkoholy as (
-    SELECT l.A
+CREATE TEMPORARY TABLE spravne_alkoholy AS
+    SELECT DISTINCT l.A
     FROM lubi l
     WHERE EXISTS (
         SELECT p.P
@@ -1029,13 +1020,12 @@ CREATE TEMPORARY TABLE spravne_alkoholy as (
             FROM lubi
             WHERE lubi.P = p2.P AND lubi.A = l.A
         )
-    )
-);
+    );
 \end{verbatim}
 \end{minipage}
 \begin{minipage}[t]{0.49\textwidth}
 \begin{verbatim}
-CREATE TEMPORARY TABLE spravne_alkoholy AS (
+CREATE TEMPORARY TABLE spravne_alkoholy AS
     SELECT a.A
     FROM lubi a, lubi p
     WHERE NOT EXISTS (
@@ -1044,8 +1034,7 @@ CREATE TEMPORARY TABLE spravne_alkoholy AS (
         WHERE l.A = a.A AND l.P = p.P
     )
     GROUP BY a.A
-    HAVING COUNT(DISTINCT p.P) = 1
-);
+    HAVING COUNT(DISTINCT p.P) = 1;
 \end{verbatim}
 \end{minipage}
 
@@ -1076,14 +1065,14 @@ spravne_trzby as (
 \end{minipage}
 \begin{minipage}[t]{0.4\textwidth}
 \begin{verbatim}
-SELECT c.K
+SELECT DISTINCT c.K
 FROM capuje c
 WHERE EXISTS (
     SELECT 1
     FROM spravne_trzby s, vsetky_trzby v
     WHERE s.K = c.K AND v.K = c.K
         AND 2 * s.trzba > v.trzba
-)
+);
 \end{verbatim}
 \end{minipage}
 
@@ -1129,22 +1118,24 @@ answer(K, A) :- capuje(K, A, C), priemernaCenaAlkoholu(A, PriemernaCenaA), C < P
 
 \begin{verbatim}
 WITH priemerne_ceny AS (
-    SELECT A, AVG(Cena) as p
-        FROM capuje
-        GROUP BY A
+    SELECT A, AVG(C) AS Priemer
+    FROM capuje
+    GROUP BY A
 )
 SELECT c.K, c.A
 FROM capuje c, priemerne_ceny p
-WHERE p.A = c.A AND c.Cena < p.p AND NOT EXISTS (
-    /* neexistuje taky P, ktory vypil c.A niekde drahsie a zaroven ho nevypil v c.K */
-    SELECT n.P
+WHERE p.A = c.A AND c.C < p.Priemer AND NOT EXISTS (
+    /* niekto pil A drahšie, ale v K ho nikdy nepil */
+    SELECT 1
     FROM navstivil n, vypil v, capuje c2
-    WHERE n.I = v.I AND v.A = c.A AND c2.K = n.K AND c2.A = c.A AND c2.Cena > c.Cena
+    WHERE n.I = v.I AND v.A = c.A
+        AND c2.K = n.K AND c2.A = c.A AND c2.C > c.C
         AND NOT EXISTS (
             SELECT 1 FROM vypil v2, navstivil n2
-            WHERE v2.I = n2.I AND n2.P = n.P AND n2.K = c.K AND v2.A = c.A
+            WHERE v2.I = n2.I AND n2.P = n.P
+                AND n2.K = c.K AND v2.A = c.A
         )
-)
+);
 \end{verbatim}
 \end{problem}
 
@@ -1173,24 +1164,18 @@ caskrcmapocet = γ Cas, K; COUNT(I)->Pocet (casnavsteva)
 
 
 \begin{problem}
-Rozšírme záznamy návštev krčiem o začiatok a koniec návštevy, čiže $\navstivil(I, P, K, Od, Do)$. Predpokladáme, že návštevy jedného pijana sa neprekrývajú ani v koncových bodoch.
+Rozšírme záznamy návštev krčiem o začiatok a koniec návštevy, čiže $\navstivil(I, P, K, Od, Koniec)$. Časy vyjadrujeme číslami v rovnakej jednotke. Predpokladáme, že návštevy jedného pijana sa neprekrývajú ani v koncových bodoch.
 
-{\bf V jednej krčme je kvôli koronavírusu možné mať naraz najviac $20$ zákazníkov. Pre každú krčmu zistite súčet dĺžok časových úsekov, počas ktorých bolo toto pravidlo porušené.}
+{\bf V jednej krčme je kvôli koronavírusu možné mať naraz najviac $20$ zákazníkov. Pre každú krčmu, ktorá niečo čapuje, zistite súčet dĺžok časových úsekov, počas ktorých bolo toto pravidlo porušené. Ak v krčme pravidlo nikdy neporušili, výsledkom je $0$.}
 
 \begin{verbatim}
 WITH okamihy AS (
-    SELECT DISTINCT Cas
-    FROM (
-        SELECT n.Od AS Cas
-        FROM navstivil n
-        UNION
-        SELECT n.Do AS Cas
-        FROM navstivil n
-    )
+    SELECT Od AS Cas FROM navstivil
+    UNION
+    SELECT Koniec AS Cas FROM navstivil
 ),
 najmensie_intervaly AS (
-    -- cely cas rozdeleny na najkratsie zmysluplne disjunktne casove useky
-    SELECT o1.Cas AS Od, o2.Cas AS Do
+    SELECT o1.Cas AS Od, o2.Cas AS Koniec
     FROM okamihy o1, okamihy o2
     WHERE o1.Cas < o2.Cas
     AND NOT EXISTS (
@@ -1199,28 +1184,39 @@ najmensie_intervaly AS (
         WHERE o1.Cas < o3.Cas AND o3.Cas < o2.Cas
     )
 ),
-pocty_v_intervaloch AS (
-    -- kolko ludi bolo medzi Od-Do v Krcme
-    SELECT n.Krcma, i.Od, i.Do, COUNT(n.Id) as Pocet
-    FROM navstivil n, najmensie_intervaly i
-    WHERE n.Od <= i.Od
-    AND n.Do >= i.Do
-    GROUP BY n.Krcma, i.Od, i.Do
+porusenia AS (
+    SELECT n.K, i.Od, i.Koniec
+    FROM navstivil n
+    JOIN najmensie_intervaly i ON n.Od <= i.Od AND n.Koniec >= i.Koniec
+    GROUP BY n.K, i.Od, i.Koniec
+    HAVING COUNT(*) > 20
 )
-SELECT p.Krcma, SUM(p.Do - p.Od) AS Trvanie
-FROM pocty_v_intervaloch p
-WHERE p.Pocet > 20
-GROUP BY p.Krcma
+SELECT k.K, COALESCE(SUM(p.Koniec - p.Od), 0) AS Trvanie
+FROM (SELECT DISTINCT K FROM capuje) k
+LEFT JOIN porusenia p ON p.K = k.K
+GROUP BY k.K;
 \end{verbatim}
 
-\begin{verbatim}
-navstivil_v_case(K,T,P) :- navstivil(_,P,K,Od,Do), Od =< T, Do >= T.
-navstivilo_v_cas(K,T,C) :- subtotal(navstivil_v_case(K,T,P),[K,T],[C=count(P)]).
-nad_20_v_case(K,T) :- navstivilo_v_cas(K,T,C), C > 20.
-nie_je_najblizsii_odchod(K,Od,Do) :- navstivil(_,_,K,_,T), \+nad_20_v_case(K,T), Od < T, Do > T.
-nad_20_cas(K,C) :- navstivil(_,_,K,Od,_), nad_20_v_case(K,Od), navstivil(_,_,K,_,Do), Od < Do, \+nad_20_v_case(K,Do), \+nie_je_najblizsii_odchod(K,Od,Do), C is Do-Od.
-answer(K,C) :- subtotal(nad_20_cas(K,T),[K],[C=sum(T)]).
-\end{verbatim}
+V relačnej algebre najprv vytvoríme úseky medzi po sebe idúcimi okamihmi.
+\begin{align*}
+\operatorname{okamihy} &=
+    \rho_{Od\to T}(\pi_{Od}(\navstivil))
+    \cup \rho_{Koniec\to T}(\pi_{Koniec}(\navstivil))\\
+\operatorname{dvojice} &= \sigma_{O<D}
+    (\rho_{T\to O}(\operatorname{okamihy})\times\rho_{T\to D}(\operatorname{okamihy}))\\
+\operatorname{useky} &= \operatorname{dvojice}\antijoin
+    \sigma_{O<T\land T<D}(\operatorname{dvojice}\times\operatorname{okamihy})\\
+\operatorname{pokrytie} &= \sigma_{Od\le O\land D\le Koniec}(\navstivil\times\operatorname{useky})\\
+\operatorname{pocty} &= \Gamma_{K,O,D;\COUNT(I)\to N}(\operatorname{pokrytie})
+\end{align*}
+Pri projekcii zachováme hranice úseku, aby sa rôzne úseky rovnakej dĺžky nezlúčili.
+\begin{align*}
+\operatorname{dlzky} &= \pi_{K,O,D,(D-O)\to L}(\sigma_{N>20}(\operatorname{pocty}))\\
+\operatorname{trvania} &= \Gamma_{K;\SUM(L)\to Trvanie}(\operatorname{dlzky})\\
+\operatorname{krcmy} &= \pi_K(\capuje)\\
+\answer &= (\operatorname{krcmy}\join\operatorname{trvania})
+    \cup \pi_{K,0\to Trvanie}(\operatorname{krcmy}\antijoin\operatorname{trvania})
+\end{align*}
 
 \end{problem}
 

@@ -25,7 +25,7 @@ Use an outer join so that your list contains every employee, even those without 
 
 /* 8. Find the lowest salary in New York. */
 
-/* 9. Which departments employ only salesmen? */
+/* 9. Which departments employ only salesmen? (Empty departments qualify too.) */
 
 /* 10. Which employees manage only clerks? (Interpretation: at least one clerk and only clerks.) */
 

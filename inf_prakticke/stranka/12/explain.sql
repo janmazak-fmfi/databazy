@@ -1,16 +1,16 @@
-drop table if exists ab;
+DROP TABLE IF EXISTS ab;
 create table ab (
         a integer,
         b integer NOT NULL
 );
 
-drop table if exists bc;
+DROP TABLE IF EXISTS bc;
 create table bc (
         b integer NOT NULL,
         c integer NOT NULL
 );
 
-drop table if exists cd;
+DROP TABLE IF EXISTS cd;
 create table cd (
         c integer,
         d integer

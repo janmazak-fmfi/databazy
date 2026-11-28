@@ -45,4 +45,4 @@
    For each letter print: the letter, the number of such countries, and the total number of non-ASCII city names
    of those countries. Order by letter.
    Hint: compare character length and byte length with char_length and octet_length.
-   Explain why they can differ in UTF-8 and why an ASCII apostrophe alone does not make a name non-ASCII. */
+   Explain why they can differ in UTF-8. */
