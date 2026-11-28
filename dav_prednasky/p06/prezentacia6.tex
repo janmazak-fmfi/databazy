@@ -22,7 +22,8 @@
 
 % https://www.overleaf.com/learn/latex/Using_colours_in_LaTeX
 \def\blue#1{\textcolor{Cerulean}{#1}}
-\def\green#1{\textcolor{LimeGreen}{#1}}
+\colorlet{slidegreen}{ForestGreen!50!LimeGreen}
+\def\green#1{\textcolor{slidegreen}{#1}}
 
 % database-related stuff
 \DeclareMathOperator{\join}{\bowtie}
@@ -785,12 +786,12 @@ GROUP BY d.dept_id;
   \node[op] (gm) at (0.00,7.80) {{\Large $\gamma$}\\{\footnotesize $d.dept\_id;\,\mathrm{COUNT}(emp\_id)\to c$}};
   \node[op,fill=red!35,draw=red!70!black] (aj) at (0.00,5.86) {{\Large $\rhd$}\\{\footnotesize $ep.emp\_id=e.emp\_id$}};
   \node[op,fill=Cerulean!30,draw=Cerulean!80!black] (jn) at (-2.73,3.90) {{\Large $\bowtie$}\\{\footnotesize $d.dept\_id=e.dept\_id$}};
-  \node[op,fill=LimeGreen!50,draw=LimeGreen!60!black] (rp) at (2.94,3.90) {{\Large $\rho$}\\{\footnotesize $ep$}};
+  \node[op,fill=slidegreen!50,draw=slidegreen!60!black] (rp) at (2.94,3.90) {{\Large $\rho$}\\{\footnotesize $ep$}};
   \node[op] (rd) at (-4.20,1.94) {{\Large $\sigma\,\rho$}\\{\footnotesize $d,\ dept\_id\le 100$}};
   \node[op] (re) at (-0.26,1.94) {{\Large $\rho$}\\{\footnotesize $e$}};
   \node[rel] (dep) at (-4.20,0.00) {department};
   \node[rel] (emp) at (-0.26,0.00) {employee};
-  \node[rel,fill=LimeGreen!50,draw=LimeGreen!60!black] (ep) at (2.94,1.94) {emp\_projects};
+  \node[rel,fill=slidegreen!50,draw=slidegreen!60!black] (ep) at (2.94,1.94) {emp\_projects};
   \draw[conn] (gm.south) -- (aj.north);
   \draw[conn] (aj.south) -- (jn.north);
   \draw[conn] (aj.south) -- (rp.north);

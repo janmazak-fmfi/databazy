@@ -20,7 +20,8 @@
 
 % https://www.overleaf.com/learn/latex/Using_colours_in_LaTeX
 \def\blue#1{\textcolor{Cerulean}{#1}}
-\def\green#1{\textcolor{LimeGreen}{#1}}
+\colorlet{slidegreen}{ForestGreen!50!LimeGreen}
+\def\green#1{\textcolor{slidegreen}{#1}}
 
 % database-related stuff
 \DeclareMathOperator{\join}{\bowtie}
@@ -298,20 +299,10 @@ Príklady funkcionalít s nízkou podporou:
 
 \begin{frame}
 \frametitle{NoSQL databázy}
-\begin{theorem}[CAP theorem for distrib. systems, 2002]
-V distribuovanom systéme, v ktorom môžu vypadnúť spojenia medzi uzlami (partitions), neexistuje systém, ktorý má zároveň tieto vlastnosti:
 \begin{itemize}
-\item consistency (každé čítanie vráti posledný zápis, nie ACID)
-\item availability
-\item partition tolerance
+\item nerelačné dátové modely: key-value, document, wide-column, graph
+\item často distribuované na veľa uzlov, za cenu slabších záruk konzistencie (CAP theorem)
 \end{itemize}
-\end{theorem}
-\begin{itemize}
-\item[CP:] MongoDB
-\item[AP:] Cassandra
-\item[CA:] len nedistribuované systémy (napr. jeden server PostgreSQL)
-\end{itemize}
-{\scriptsize Viac: \url{https://www.ibm.com/topics/cap-theorem}}
 \end{frame}
 
 
