@@ -13,7 +13,8 @@
 \setbeameroption{hide notes}
 
 \def\blue#1{\textcolor{Cerulean}{#1}}
-\def\green#1{\textcolor{LimeGreen}{#1}}
+\colorlet{slidegreen}{ForestGreen!50!LimeGreen}
+\def\green#1{\textcolor{slidegreen}{#1}}
 \newcommand\qsp{\hskip.25em plus.08333em minus.083333em}
 \newcommand\dash{\unskip\qsp\hbox{--\kern-.25em--}\qsp}
 \providecommand{\uv}[1]{\quotedblbase #1\textquotedblleft}
@@ -456,13 +457,13 @@ Otázka, či veta FOL \emph{nie je} platná, nie je ani čiastočne rozhodnuteľ
   \begin{itemize}
     \item Vo FOL kvantifikujeme cez prvky domény;
       predikáty (v~databáze tabuľky) sú pevne dané.
-    \item Chceli by sme sa opýtať: \uv{Existuje v~databáze iná
-      tabuľka disjunktná s~tabuľkou~$R$?}
-      Pri pevnej schéme to vo FOL vieme rozpísať cez jednotlivé tabuľky.
-      Chceli by sme však vyberať tabuľku premennou.
-    \item Ak pridáme premenné pre predikáty a~kvantifikujeme ich,
-      dostaneme \alert{logiku 2.~rádu}. Pri plnej sémantike premenné
-      prechádzajú všetky možné relácie, nielen existujúce tabuľky.
+    \item Otázka \uv{Existuje v~databáze iná tabuľka disjunktná s~$R$?}
+      kvantifikuje cez tabuľky, nie cez prvky, a~to FOL ani SQL nevedia.
+      Pri pevnej schéme ju vieme rozpísať cez jednotlivé tabuľky
+      ($\neg\E{x}(R(x)\land S(x))\lor\neg\E{x}(R(x)\land T(x))\lor\dots$), všeobecne nie.
+    \item Treba \alert{logiku 2.~rádu} s~premennými pre predikáty
+      ($\E{X}\,\neg\E{x}(R(x)\land X(x))$),
+      alebo prostriedky mimo SQL: prečítať zoznam tabuliek z~katalógu a~dotazy vygenerovať programom.
     \item Ani dosiahnuteľnosť v~grafe sa nedá vyjadriť prvorádovými formulami, ako si čochvíľa dokážeme.
 
   \end{itemize}

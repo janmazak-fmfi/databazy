@@ -1,0 +1,768 @@
+\PassOptionsToPackage{dvipsnames}{xcolor}
+
+\documentclass[12pt]{beamer}
+\usetheme{default}
+\usecolortheme{crane}
+
+\usepackage{cmap}
+\usepackage[T1]{fontenc}
+\usepackage[slovak,shorthands=off]{babel}
+
+\usepackage{amsmath, amssymb}
+\usepackage{hyperref, url}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{alltt}
+\usepackage{upquote}
+\usepackage{tikz}
+\usetikzlibrary{trees,arrows.meta}
+
+%\setbeamersize{text margin left=1pt,text margin right=1pt}
+\setbeamertemplate{footline}[frame number]
+\beamertemplatenavigationsymbolsempty
+
+% https://www.overleaf.com/learn/latex/Using_colours_in_LaTeX
+\def\blue#1{\textcolor{RoyalBlue}{#1}}
+\colorlet{slidegreen}{ForestGreen!50!LimeGreen}
+\def\green#1{\textcolor{slidegreen}{#1}}
+
+\title{NoSQL, distribuované a analytické databázy}
+\author{Ján Mazák}
+\institute{FMFI UK Bratislava}
+\date{}
+
+
+\begin{document}
+
+\frame{\titlepage}
+
+
+\begin{frame}
+Táto prednáška je \alert{prehľadová}, jej obsah nebude na skúške.
+
+\bigskip
+Tvrdenia sú zjednodušené, technické detaily vynechané.
+Cieľ: pochopiť, \uv{prečo} vznikli nerelačné (\emph{non-relational}) databázy, aké modely dát ponúkajú a kedy majú zmysel.
+\end{frame}
+
+
+\begin{frame}{Relačná databáza ako integračná vrstva}
+\begin{itemize}
+\item Ak databázu používa len jedna aplikácia, môže dátový model prispôsobiť svojim najčastejším dotazom.
+\item Viaceré aplikácie zdieľajú jednu databázu: schéma je spoločná dohoda, zmena môže výrazne ovplyvniť niektoré z nich.
+\item \alert{Impedance mismatch}: v programe je jeden objekt zamestnanca so zoznamom projektov, v databáze sú údaje vo viacerých tabuľkách.
+\item \emph{ORM} (object-relational mapper) načíta riadky ako objekty.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Škálovanie --- vertikálne a horizontálne}
+\begin{itemize}
+\item \alert{Vertikálne} (\emph{scale-up}): výkonnejší server.
+\item \alert{Horizontálne} (\emph{scale-out}): viac spolupracujúcich serverov.
+\end{itemize}
+
+\bigskip
+Relačné databázy sa tradične škálovali najmä vertikálne; čítanie sa dá rozložiť na repliky, zápis zvyčajne nie. Mnohé nerelačné systémy
+sú navrhnuté pre horizontálne škálovanie.
+
+\bigskip
+Horizontálne sa ľahko škáluje úloha, ktorá sa rozdelí na nezávislé časti (súčet: každý server sčíta svoju časť dát). Ťažké sú operácie nad dátami na viacerých serveroch naraz, napr. transakcie a \texttt{JOIN}.
+\end{frame}
+
+
+\begin{frame}{Názov NoSQL}
+\begin{itemize}
+\item Názov je nepresný: \emph{NoSQL} sa často číta ako \uv{not only SQL} (nielen SQL).
+\item Ide o \alert{nerelačné} modely s inými kompromismi, nie o zákaz SQL (niektoré systémy SQL neskôr pridali).
+\item Pri výbere rozhoduje dátový model, záruky čítania a zápisu a rozdelenie dát medzi servery, nie dotazovací jazyk.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Agregát (aggregate)}
+\begin{itemize}
+\item \alert{Agregát}: skupina súvisiacich údajov, s ktorou sa často pracuje ako s celkom.
+\item Detail oddelenia (oddelenie + zamestnanci): v dokumentovej databáze môže byť jeden dokument.
+\item Relačná databáza agregáty nepozná: oddelenie zostaví \texttt{JOIN} pri dotaze.
+\end{itemize}
+
+\medskip
+Dôsledky:
+\begin{itemize}
+\item Agregát je celý na jednom uzle $\to$ čítanie bez \texttt{JOIN} cez servery, dobré horizontálne škálovanie.
+\item Zmena jedného agregátu je atomická; presun zamestnanca do iného oddelenia mení dva agregáty.
+\item Dotaz naprieč agregátmi (súčet platov podľa projektu) je drahý.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Databáza typu key-value}
+\begin{itemize}
+\item Mapovanie kľúč $\to$ hodnota (celý agregát); databáza hodnote nemusí rozumieť.
+\item Operácie: čítanie, zápis a mazanie podľa kľúča.
+\end{itemize}
+
+\medskip
+Príklad: relácia (\emph{session}) prihláseného používateľa webu, napr. v Redise.
+\begin{itemize}
+\item \texttt{GET session:8f3a} vráti celú reláciu (používateľ, jazyk, košík) jedným prístupom do pamäte, bez \texttt{JOIN}.
+\item Kľúče sa dajú rozdeliť medzi servery podľa hashu $\to$ jednoduché horizontálne škálovanie.
+\item Nevýhoda: otázku \uv{všetky relácie používateľa 15} databáza nezodpovie, vie hľadať iba podľa kľúča.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}[fragile]{Dokumentová databáza}
+\begin{itemize}
+\item Dokument = agregát, hierarchický (JSON, BSON, XML); databáza pozná štruktúru, dotazuje aj vnorené časti.
+\item Dokumenty v \emph{collection} môžu mať rôzne polia; systém môže pri zápise kontrolovať štruktúru.
+\item Dokumenty vie ukladať aj PostgreSQL (typ \texttt{jsonb}).
+\end{itemize}
+
+\medskip
+Oddelenie ako dokument:
+{\footnotesize
+\begin{alltt}
+\{"dept_id": 10, "name": "Accounting",
+ "location": "New York",
+ "employees": [
+   \{"emp_id": 11, "name": "King",
+    "job": "president", "salary": 5000.00\},
+   ...
+ ]\}
+\end{alltt}
+}
+\end{frame}
+
+
+\begin{frame}{Vnorenie alebo odkaz (embedding, referencing)}
+\begin{itemize}
+\item \alert{Embedding} ukladá zamestnancov priamo do dokumentu oddelenia (jeden agregát).
+\item \alert{Referencing}: zamestnanci ako samostatné dokumenty, každý s kľúčom \texttt{dept\_id}.
+\end{itemize}
+
+\medskip
+\begin{itemize}
+\item Embedding: oddelenie aj zamestnanci jedným čítaním; zmenu mena treba zapísať do vnoreného zoznamu.
+\item Referencing: spojenie v aplikácii alebo v databáze, napr. \texttt{\$lookup} v MongoDB.
+\end{itemize}
+
+\medskip
+\emph{Embedding}: malé zoznamy čítané spolu s dokumentom. Zoznamy, ktoré môžu stále rásť (napr. komentáre): zvážte \emph{referencing}; dokument v MongoDB má najviac 16 MB.
+
+\medskip
+M:N: projekt má viac zamestnancov, strom dokumentu to bez kópií nezachytí. \emph{Embedding} kopíruje (\alert{anomália pri UPDATE}), pri \emph{referencing} treba spájať.
+\end{frame}
+
+
+\begin{frame}[fragile]{Jedna otázka, dva plány}
+Dotaz v SQL (1): súčet platov podľa projektov
+
+\medskip
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\blue{Relačná databáza}\\
+{\scriptsize
+\begin{alltt}
+HashAggregate (project)
+ -> Hash Join (emp_id)
+   -> Seq Scan employee
+   -> Hash Join (proj_id)
+     -> Seq Scan emp_projects
+     -> Seq Scan project
+\end{alltt}
+}
+Optimalizátor zvolí poradie spojení a indexy.
+\end{column}
+\begin{column}{0.48\textwidth}
+\green{MongoDB} (rozhranie Atlas SQL), dokumenty oddelení:\\
+{\scriptsize
+\begin{alltt}
+1. COLLSCAN departments
+2. $unwind employees
+3. $unwind employees.projects
+4. $group (project, SUM salary)
+\end{alltt}
+}
+Treba prečítať a rozbaliť všetky dokumenty.
+\end{column}
+\end{columns}
+
+\bigskip
+{\footnotesize\begin{tabular}{l|r|r}
+dotaz & \blue{relačná DB} & \green{MongoDB} \\\hline
+(1) pre milión zamestnancov & \blue{$\sim$1 s} & \green{$\sim$10 s} \\
+(2) detail oddelenia (1000 zamestnancov) & \blue{$\sim$10 ms} & \green{$\sim$1 ms} \\
+\end{tabular}}
+\end{frame}
+
+
+\begin{frame}{Schema-on-write vs. schema-on-read}
+\begingroup\footnotesize\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.1cm}|>{\raggedright\arraybackslash}p{2.9cm}|>{\raggedright\arraybackslash}p{4.3cm}|}\hline
+ & \textbf{schema-on-write} & \textbf{schema-on-read} \\\hline
+príklad & relačná DB & dokumenty, CSV súbory \\\hline
+schéma je & v DBMS & v aplikácii (voliteľne aj v DB) \\\hline
+chybné dáta & zápis zlyhá & chyba až pri čítaní / nikdy \\\hline
+zmena schémy & \texttt{ALTER TABLE} & bez migrácie,\newline staré dokumenty sa nemenia \\\hline
+výhoda & dáta spĺňajú schému & rýchly zápis,\newline uloží sa aj to, čo do schémy nesedí \\\hline
+\end{tabular}
+\endgroup
+
+\medskip
+\begin{itemize}
+\item Schema-on-read presúva kontrolu (a chyby) na čitateľa.
+\item Bežne: surové dáta (CSV, JSON, logy) uložiť bez kontroly, potom vyčistiť do tabuliek so schémou.
+\item V PostgreSQL je schéma povinná (\texttt{CREATE TABLE} pred prvým zápisom); v MongoDB je nepovinná, validátor kolekcie sa dá pridať aj neskôr.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Wide-column store}
+\begin{itemize}
+\item Riadok (agregát) má \emph{row key}; stĺpce sú zoskupené do \alert{column families}.
+\item Názov: tabuľka môže mať veľmi veľa stĺpcov (v Bigtable aj milióny), každý riadok však používa len niektoré $\to$ tabuľka je \uv{široká} a riedka (\emph{sparse}).
+\item Nezamieňať so stĺpcovým uložením (OLAP, neskôr).
+\item V Bigtable bunku určujú kľúč riadka, column family, názov stĺpca a časová značka.
+\item Príklady: Apache Cassandra, Google Bigtable.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Zápis cez LSM-tree}
+\blue{B-strom} (relačné DB): zápis nájde svoju stránku na disku a zmení ju na mieste $\to$ veľa náhodných zápisov.
+
+\medskip
+\green{LSM-tree} (\emph{log-structured merge-tree}; Cassandra, Bigtable):
+\begin{enumerate}
+\item Zápis ide do pamäte a do logu (kvôli výpadku): rýchly, sekvenčný.
+\item Plná pamäť sa zoradí a uloží ako nový súbor; súbory sa už nemenia.
+\item Na pozadí sa súbory zlučujú; staré verzie zmiznú, zmazané záznamy (\emph{tombstones}) až po čase.
+\end{enumerate}
+
+\medskip
+Cena: čítanie môže prezrieť pamäť aj viac súborov. LSM-tree sa hodí pri veľa zápisoch (logy, senzory, správy).
+\end{frame}
+
+
+\begin{frame}{Čítanie z LSM-tree}
+Hľadáme kľúč v pamäti, potom v súboroch od najnovšieho; prvý nájdený záznam platí.
+
+\medskip
+\begingroup\small\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|l|l|}\hline
+\textbf{pamäť} & \textbf{súbor 2} (novší) & \textbf{súbor 1} (starší) \\\hline
+\texttt{emp:15 = 2650} & \texttt{emp:11 zmazaný} & \texttt{emp:11 = 5000} \\
+ & \texttt{emp:12 = 1500} & \texttt{emp:15 = 2400} \\
+ & \texttt{emp:15 = 2500} & \\\hline
+\end{tabular}
+\endgroup
+
+\medskip
+\begin{itemize}
+\item \texttt{emp:15}: nájdený v pamäti (2650); staršie verzie v súboroch sa ignorujú.
+\item \texttt{emp:11}: v súbore 2 je \emph{tombstone} $\to$ záznam je zmazaný, ďalej nehľadáme.
+\item \texttt{emp:99}: nie je nikde, no museli sme prezrieť pamäť aj všetky súbory.
+\end{itemize}
+
+\medskip
+Zbytočné čítanie súborov odstráni \alert{Bloom filter}.
+\end{frame}
+
+
+\begin{frame}{Bloom filter}
+Ku každému súboru: bitové pole a 2 hašovacie funkcie.
+
+\medskip
+\begin{center}
+\begin{tikzpicture}[cell/.style={draw, minimum width=0.7cm, minimum height=0.6cm, font=\small}, >={Stealth}]
+  \foreach \i/\b in {0/0,1/1,2/0,3/1,4/0,5/0,6/1,7/0,8/0,9/0} {
+    \node[cell] (c\i) at (\i*0.7,0) {\ifnum\b=1 \textcolor{slidegreen}{1}\else 0\fi};
+    \node[font=\scriptsize, gray] (n\i) at (\i*0.7,-0.5) {\i};
+  }
+  % inserts (from above)
+  \node[slidegreen] (k11) at (1.4,1.35) {\texttt{emp:11}};
+  \node[slidegreen] (k15) at (3.5,1.35) {\texttt{emp:15}};
+  \draw[->, slidegreen] (k11) -- (c1.north);
+  \draw[->, slidegreen] (k11) -- (c3.north);
+  \draw[->, slidegreen] (k15) -- (c3.north);
+  \draw[->, slidegreen] (k15) -- (c6.north);
+  % queries (from below)
+  \node[RoyalBlue] (q13) at (2.0,-1.5) {\texttt{emp:13}};
+  \node[red] (q12) at (5.6,-1.5) {\texttt{emp:12}};
+  \draw[->, RoyalBlue] (q13) -- (n1.south);
+  \draw[->, RoyalBlue] (q13) -- (n6.south);
+  \draw[->, red] (q12) -- (n6.south);
+  \draw[->, red] (q12) -- (n8.south);
+  \node[font=\footnotesize, RoyalBlue] at (2.0,-1.95) {obe 1: možno je};
+  \node[font=\footnotesize, red] at (5.6,-1.95) {bit 8 = 0: určite nie je};
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+\item \texttt{emp:13}: \emph{false positive} (kľúč tam nie je); chyba je len jedným smerom.
+\item Pole má asi 10 bitov na každý kľúč v súbore (milión kľúčov $\to$ 1{,}25 MB); so 7 hašovacími funkciami (optimum) je falošne pozitívnych asi 1\,\%.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Replikácia a sharding}
+\begin{itemize}
+\item \alert{Replication}: tie isté dáta na viacerých uzloch (\emph{nodes}) $\to$ odolnosť voči výpadku (\emph{fault tolerance}),
+    súbežné čítanie. Potvrdenie zápisu závisí od nastavenia.
+\item Zápisy: jeden vedúci uzol (\emph{leader}), alebo ho môže koordinovať ktorýkoľvek uzol (\emph{leaderless}, napr. Cassandra).
+\item \alert{Sharding} (\emph{partitioning}): dáta na shardoch, každý na inom uzle $\to$ škáluje objem dát aj zápisy. Každý shard má v praxi repliky.
+\item Rovnomernosť zaťaženia závisí od voľby \alert{shard key} (rozsah alebo hash).
+\end{itemize}
+
+\medskip
+\alert{Hot spot}: shard s oveľa väčšou záťažou než ostatné. Príčiny:
+\begin{itemize}
+\item populárny kľúč (veľké oddelenie, slávny používateľ);
+\item rastúci kľúč pri delení podľa rozsahov (dátum): nové zápisy idú do posledného shardu.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{CAP: pojmy}
+Dáta sú replikované na viacerých uzloch; klient sa môže obrátiť na ktorýkoľvek.
+\begin{itemize}
+\item \alert{Consistency} (\emph{linearizability}): systém sa správa ako jediná kópia; čítanie vráti posledný dokončený zápis.
+\item \alert{Availability}: každý funkčný uzol na každú požiadavku odpovie (nie chybou), v konečnom čase.
+\item \alert{Partition}: sieť medzi skupinami uzlov stráca správy, ľubovoľne dlho. Uzol nevie rozlíšiť pomalú sieť od výpadku.
+\item \alert{Partition tolerance}: systém funguje aj počas partition.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Veta CAP}
+\begin{block}{Veta (Brewer 2000, dôkaz Gilbert a Lynch 2002)}
+Ak sa správy medzi uzlami môžu strácať, žiadny distribuovaný systém nezaručí počas partition konzistenciu aj dostupnosť.
+\end{block}
+
+\medskip
+Myšlienka dôkazu (rezervácia hotela): uzly $A$ a $B$ sú oddelené; dvaja hostia chcú tú istú izbu, jeden cez $A$, druhý cez $B$.
+\begin{itemize}
+\item Ak oba uzly odpovedia (dostupnosť), izbu môžu predať dvakrát (nie je to konzistentné).
+\item Ak uzol čaká na druhý, kým sa spojenie obnoví, nie je dostupný.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{CAP: čo veta hovorí a čo nie}
+\begin{itemize}
+\item Dôkaz je krátky; podstatné bolo presne zadefinovať pojmy (Brewer tvrdenie vyslovil neformálne).
+\item C vo vete je linearizovateľnosť. Systémy s \emph{eventual consistency} ju nesľubujú: počas partition odpovedajú, ale môžu vrátiť starú hodnotu.
+\item \uv{Vyber si 2 z 3} je zavádzajúce: partition si nevyberáme. Voľba je C alebo A počas partition; bez nej môže systém mať oboje.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{ACID a BASE}
+\begin{itemize}
+\item \alert{ACID}: atomicita, konzistencia, izolácia, trvácnosť transakcií (\emph{atomicity, consistency, isolation, durability}).
+\item \alert{BASE} (\emph{Basically Available, Soft state, Eventual consistency}): uprednostňuje dostupnosť, repliky sa aktualizujú v rôznom čase.
+\item \emph{Eventual consistency}: repliky sa postupne zhodnú; čítanie hneď po zápise môže vrátiť staršiu hodnotu. \emph{Read-your-writes}: autor vidí svoj zápis.
+\item C v ACID: integritné obmedzenia. C v CAP: linearizovateľnosť jednotlivých operácií; sériovateľnosť sa týka celých transakcií.
+\item Atomicita jedného dokumentu (agregátu) je bežná; transakcie nad viacerými dokumentmi podporujú niektoré systémy (napr. MongoDB).
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Konzistencia je nastaviteľná}
+\begin{itemize}
+\item Medzi \uv{jedinou kópiou} (linearizovateľnosť) a \emph{eventual consistency} je veľa úrovní, často voliteľných pre každý dotaz.
+\item Cassandra: \texttt{ONE} je rýchle, ale môže vrátiť staré dáta; \texttt{ALL} vráti aktuálne, ale pri výpadku repliky zlyhá.
+\item Quorum: $N$ replík, zápis na $W$, čítanie z $R$; pri $R+W>N$ čítanie zastihne aspoň jednu repliku s posledným zápisom (neplatí pre prebiehajúce zápisy).
+\item MongoDB \emph{write concern}: koľko replík musí zápis potvrdiť (\texttt{1} alebo \texttt{majority}), kým klient dostane OK.
+\item MongoDB \emph{read concern}: aké dáta smie čítanie vrátiť (\texttt{local}: čo má uzol; \texttt{majority}: len potvrdené väčšinou).
+\item Preto \uv{MongoDB je CP} či \uv{Cassandra je AP} platí len pri konkrétnom nastavení.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{PACELC (2012): aj bez partition kompromis}
+\begin{itemize}
+\item \alert{PACELC}: pri \alert{partition} voľba A alebo C; bez partition voľba medzi nízkou latenciou (\alert{latency}) a konzistenciou.
+\item Replika čakajúca na ďalšie uzly je pomalšia; rýchla odpoveď môže vrátiť staršie dáta.
+\item Nákupný košík zostane dostupný aj pri výpadku spojenia: Dynamo (Amazon) pri konflikte uchová obe verzie a aplikácia ich pri čítaní zlúči. Jednoduchšie systémy: \emph{last-write-wins} (vyhrá neskorší zápis, druhý sa stratí).
+\item Hotel môže riešiť dvojitú rezerváciu ospravedlnením alebo náhradnou izbou.
+\item Závisí od úlohy: je drahšie \alert{čakanie} alebo \alert{oprava rozdielnych výsledkov}?
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}[fragile]{MapReduce}
+Myšlienka: \alert{map} (každý kus vstupu $\to$ páry kľúč, hodnota), \alert{shuffle} (zoskupenie
+podľa kľúča), \alert{reduce} (agregácia skupiny).
+
+{\footnotesize
+\begin{alltt}
+def map(document):
+    # emit one (word, 1) pair per word
+    for word in document.split():
+        emit(word, 1)
+
+def reduce(word, counts):
+    emit(word, sum(counts))
+\end{alltt}
+}
+
+\medskip
+{\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{l|l|l|l}
+\alert{vstup} & \alert{map} & \alert{shuffle} & \alert{reduce} \\\hline
+\uv{a rose is a rose} & \texttt{(a,1) (rose,1)} & \texttt{a $\to$ [1,1,1]} & \texttt{a 3} \\
+ & \texttt{(is,1) (a,1)} & \texttt{rose $\to$ [1,1]} & \texttt{rose 2} \\
+ & \texttt{(rose,1)} & \texttt{is $\to$ [1]} & \texttt{is 1} \\
+\uv{a dog} & \texttt{(a,1) (dog,1)} & \texttt{dog $\to$ [1]} & \texttt{dog 1} \\
+\end{tabular}}
+\end{frame}
+
+
+\begin{frame}{MapReduce: výpadky a pomalí workeri}
+\begin{itemize}
+\item Výstupy mapovania sú na lokálnom disku workera; pri jeho výpadku sa jeho mapovania (aj dokončené) spustia znova.
+\item Päť workerov dostane rovnako veľké kusy dát; štyria skončia za 10 s, piaty (\alert{straggler}) za 50 s.
+\item Kedy skončí celý výpočet? \emph{(50 s)}
+\item Čo ak po 10 s spustíme jeho úlohu znova na voľnom workerovi?
+    \emph{(Ak kópia trvá 10 s, skončí v čase 20 s; použije sa prvý výsledok. Nepomôže, ak je pomalý samotný kus dát.)}
+\item Prečo sa worker spomalí? Porucha hardvéru, preťažený stroj, \dots{} Systém príčinu neskúma: pomalú úlohu jednoducho spustí aj inde (\emph{backup task}).
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Spark: nástupca MapReduce}
+\begin{itemize}
+\item MapReduce ukladá medzivýsledky na lokálny disk a výstup každej úlohy do replikovaného úložiska; reťaz mnohých úloh (napr. strojové učenie) je preto pomalá.
+\item Spark môže medzivýsledky držať v pamäti; stratenú časť po výpadku dopočíta znova z popisu krokov $\to$ pri opakovaných iteráciách rádovo rýchlejší (v pôvodnom článku asi 20$\times$).
+\item \alert{Lazy evaluation}: kroky (filter, zoskupenie, \dots) sa len zaznamenajú, výpočet spustí až požiadavka na výsledok. Pri DataFrame a Spark SQL tak Spark vidí celý plán a optimalizuje ho ako databáza dotaz.
+\item Dotazy možno písať aj v SQL (Spark SQL): ten istý \texttt{GROUP BY} ako v relačnej databáze.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{OLTP vs. OLAP}
+\emph{OLTP} (\emph{online transaction processing}) a \emph{OLAP} (\emph{online analytical processing}):
+
+\medskip
+{\small\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.3cm}|>{\raggedright\arraybackslash}p{3.5cm}|>{\raggedright\arraybackslash}p{3.5cm}|}
+\hline
+ & \textbf{OLTP} & \textbf{OLAP} \\\hline
+účel & prevádzka (výplaty) & analýza, reporty \\\hline
+typický dotaz & niekoľko riadkov\newline podľa kľúča & agregácia cez\newline milióny riadkov \\\hline
+zápisy & časté, malé,\newline v transakciách & dávkové (\emph{batch}) \\\hline
+dáta & aktuálne & historické \\\hline
+uloženie & po riadkoch & po stĺpcoch \\\hline
+\end{tabular}}
+
+\medskip
+Preto sa analytika robí v samostatnej databáze: \alert{dátový sklad} (\emph{data warehouse}). Dáta sa do neho pravidelne kopírujú z prevádzkových (OLTP) databáz a uchováva aj históriu; analytické dotazy tak nespomaľujú prevádzku.
+\end{frame}
+
+
+\begin{frame}{Uloženie po riadkoch a po stĺpcoch}
+Tri riadky tabuľky \texttt{employee} (\texttt{emp\_id}, \texttt{dept\_id}, \texttt{salary}).
+
+\smallskip
+{\small\begin{tabular}{@{}l@{}}
+\textbf{Po riadkoch} \\
+\texttt{(11, 10, \green{5000})\quad (12, 10, \green{1500})\quad (13, 10, \green{1300})} \\[1ex]
+\textbf{Po stĺpcoch} \\
+\texttt{emp\_id\quad 11\quad 12\quad 13} \\
+\texttt{dept\_id\quad 10\quad 10\quad 10} \\
+\green{\texttt{salary\quad 5000\quad 1500\quad 1300}} \\
+\end{tabular}}
+
+\smallskip
+\begin{itemize}
+\item \textbf{Po riadkoch}: hodnoty jedného riadku sú na disku vedľa seba. \textbf{Po stĺpcoch}: vedľa seba sú hodnoty jedného stĺpca; všetky stĺpce majú rovnaké poradie, takže $i$-te hodnoty tvoria $i$-ty riadok.
+\item \texttt{SUM(salary)}: po riadkoch treba načítať celé riadky, po stĺpcoch len bloky platov.
+\item Opakujúce sa hodnoty v stĺpci (tri desiatky v \texttt{dept\_id}) sa dobre komprimujú.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Stĺpcové uloženie: čo sa načíta}
+\begin{itemize}
+\item Dotaz \texttt{SUM(x)} načíta len stĺpec \texttt{x}; ostatné stĺpce sa nečítajú.
+\item Dáta sú rozdelené na skupiny riadkov (\emph{row groups}); ku každej skupine sa uchovávajú min/max hodnoty stĺpcov (\emph{zone map}).
+\item Filter \texttt{id < 10\,000} preskočí skupiny, ktorých najmenšie \texttt{id} je aspoň 10\,000.
+\item Stĺpcové databázy: DuckDB (beží v procese aplikácie, ako SQLite), ClickHouse, Snowflake, BigQuery.
+\item Rovnaký princíp má súborový formát \alert{Parquet} (stĺpce, kompresia, min/max po skupinách); čítajú ho Spark, DuckDB, pandas, \dots
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Indexy pri stĺpcovom uložení}
+\begin{itemize}
+\item Aj stĺpcová databáza môže mať index na vyhľadanie riadka podľa kľúča; DuckDB ho napr. vytvára pre \texttt{PRIMARY KEY} a \texttt{UNIQUE}.
+\item Nájdenie jedného riadku: index dá pozíciu $i$, potom treba $i$-tu hodnotu z každého stĺpca $\to$ viac čítaní než pri uložení po riadkoch (jedna stránka).
+\item Práca s jednotlivými riadkami patrí skôr k OLTP; OLAP prechádza veľa riadkov naraz.
+\item Pri skenoch stačí index, ktorý neukazuje na jednotlivé riadky, ale na celé skupiny riadkov: min/max skupiny (\emph{zone map}) povie, ktoré skupiny preskočiť.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Hviezdicová schéma (star schema)}
+Typické usporiadanie dát v dátovom sklade:
+\begin{center}
+\begin{tikzpicture}[every node/.style={draw, rounded corners, align=center, font=\footnotesize, inner sep=3pt, text width=2.9cm}]
+  \node (fact) at (0,0) {\alert{fakty}\\payment\\(emp\_id, dept\_id,\\month, amount)};
+  \node (emp) at (-3.6,0) {dimenzia\\employee\\(emp\_id, name, job)};
+  \node (dept) at (3.6,0) {dimenzia\\department\\(dept\_id, name, location)};
+  \draw[-{Stealth}] (fact) -- (emp);
+  \draw[-{Stealth}] (fact) -- (dept);
+\end{tikzpicture}
+\end{center}
+\begin{itemize}
+\item \alert{Fakty}: udalosti s číslami, ktoré sčítavame (výplaty); veľmi veľa riadkov.
+\item \alert{Dimenzie}: opis udalosti (kto, kde, kedy); málo riadkov, zámerne denormalizované (oddelenie aj s lokalitou).
+\item Otázka \uv{Koľko sme vyplatili v Chicagu v januári?}: v dimenzii nájdeme oddelenia v Chicagu, vo faktoch sčítame ich januárové výplaty (jeden \texttt{JOIN} na dimenziu).
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Dátová kocka (data cube) a ROLLUP}
+Súčty výplat podľa dimenzií O = oddelenie, M = mesiac, P = pozícia:
+\begin{center}
+\begin{tikzpicture}[scale=0.85, every node/.style={font=\footnotesize, rounded corners, inner sep=2pt, minimum width=1.1cm},
+  r/.style={draw=RoyalBlue, fill=RoyalBlue!15}, c/.style={draw=slidegreen, fill=slidegreen!15}]
+  \coordinate (v000) at (0,0);   \coordinate (v100) at (3.2,0);
+  \coordinate (v010) at (0,1.7); \coordinate (v110) at (3.2,1.7);
+  \coordinate (v001) at (1.6,0.9); \coordinate (v101) at (4.8,0.9);
+  \coordinate (v011) at (1.6,2.6); \coordinate (v111) at (4.8,2.6);
+  \foreach \u/\v in {000/010,000/001,100/101,010/011,010/110,001/011,001/101,011/111,101/111}
+    \draw[gray!60] (v\u) -- (v\v);
+  \draw[RoyalBlue, very thick] (v111) -- (v110) -- (v100) -- (v000);
+  \node[r] at (v111) {O, M, P};
+  \node[r] at (v110) {O, M};
+  \node[r] at (v100) {O};
+  \node[r] at (v000) {spolu};
+  \node[c] at (v101) {O, P};
+  \node[c] at (v011) {M, P};
+  \node[c] at (v010) {M};
+  \node[c] at (v001) {P};
+\end{tikzpicture}
+\end{center}
+\begin{itemize}
+\item Vrchol = jedno \texttt{GROUP BY} (ktoré dimenzie ostanú); hrana = súčet cez jednu dimenziu.
+\item \blue{\texttt{ROLLUP (O, M, P)}}: cesta \blue{O, M, P $\to$ O, M $\to$ O $\to$ spolu}.
+\item \green{\texttt{CUBE (O, M, P)}}: všetkých 8 vrcholov.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}[fragile]{ROLLUP: príklad}
+\begingroup\footnotesize
+\begin{alltt}
+SELECT dept_id, job, SUM(salary) AS total
+FROM employee
+GROUP BY \blue{ROLLUP (dept_id, job)};
+\end{alltt}
+\endgroup
+
+\bigskip
+{\footnotesize
+\begin{tabular}{r|l|r}
+dept\_id & job & total \\\hline
+10 & clerk & 1300.00 \\
+10 & manager & 1500.00 \\
+10 & president & 5000.00 \\
+10 & NULL & 7800.00 \\
+30 & \dots & \dots \\
+30 & NULL & 11475.00 \\
+NULL & NULL & 19275.00 \\
+\end{tabular}
+}
+
+\bigskip
+NULL v súhrnnom riadku znamená \uv{všetky hodnoty}: súčet za oddelenie, resp. celkový súčet.
+\end{frame}
+
+
+\begin{frame}{ETL a ELT}
+Dáta z prevádzkových (OLTP) systémov treba dostať do skladu: \emph{extract} (vybrať), \emph{transform} (vyčistiť, zjednotiť), \emph{load} (načítať).
+\begin{itemize}
+\item \blue{ETL}: transformácia pred načítaním, mimo skladu; kedysi bol výpočet v sklade drahý.
+\item \green{ELT}: najprv načítať surové dáta, transformovať až v cieľovom systéme v SQL. Dnes bežnejšie: sklad je výkonný a surové dáta ostanú aj na neskoršie otázky.
+\item Príklad: plat \uv{1 500 EUR} načítame ako text a vyčistíme v SQL. \texttt{TRY\_CAST(salary AS DECIMAL)} vráti NULL, ak sa hodnota na číslo previesť nedá; obyčajný \texttt{CAST} by skončil chybou.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Data lake}
+\begin{itemize}
+\item Lacné úložisko (napr. Amazon S3) pre surové dáta v pôvodnom tvare: CSV, JSON, logy, obrázky; obrovské objemy.
+\item Rozdiel od skladu: sklad má vyčistené tabuľky so schémou pre známe reporty. V jazere sa štruktúra určí až pri analýze (\emph{schema-on-read}), aj pre otázky, ktoré vopred nepoznáme (data science, strojové učenie).
+\item Úložisko je oddelené od výpočtu: tie isté súbory (často Parquet) čítajú Spark, DuckDB a ďalšie nástroje.
+\item Riziko: bez katalógu a kontroly kvality vznikne \uv{data swamp}, kde nikto nevie, čo v ňom je.
+\item \emph{Lakehouse}: formáty tabuliek (Apache Iceberg, Delta Lake) pridávajú nad súbory transakcie, schému a verzie.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}[fragile]{Vnorené dáta v analytickej databáze}
+\begin{itemize}
+\item Prečo: analytické dáta často prichádzajú ako vnorený JSON (API, logy). Netreba ich rozkladať do viacerých tabuliek; uložia sa vnorené a dotazujú sa v SQL. Je to myšlienka dokumentov (agregátov) zo začiatku prednášky.
+\item Analytické databázy (DuckDB, BigQuery) aj Parquet podporujú vnorené typy: dokument priamo v stĺpci tabuľky.
+\item \alert{STRUCT}: pomenované polia pevnej schémy (podobá sa JSON objektu), napr. \verb|{'name': 'King', 'salary': 5000}|.
+\item \alert{LIST}: pole hodnôt; prvkom môže byť STRUCT.
+\item Oddelenie môže byť jeden riadok so zoznamom zamestnancov, ako dokument; \alert{unnest} ho rozbalí späť na riadky, napr. na zoradenie podľa platu.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Vektorové vyhľadávanie}
+Dotaz \green{\uv{Learning programming fast}}: relevantný je aj článok \blue{\uv{Best way to study coding}}, hoci nemajú spoločné slová.
+
+\smallskip
+\alert{Embedding} (vektor čísel; iný význam než vnorenie dokumentu) vytvorí neurónová sieť naučená na obrovskom množstve textu: podobný význam = podobný smer vektora.
+
+\begin{center}
+\begin{tikzpicture}[>={Stealth}, font=\footnotesize]
+  \draw[->, thick, slidegreen] (0,0) -- (55:1.9) node[above] {\uv{Learning programming fast}};
+  \draw[->, RoyalBlue] (0,0) -- (35:2.0) node[right] {\uv{Learning to program}};
+  \draw[->, RoyalBlue] (0,0) -- (10:1.65) node[right] {\uv{Best way to study coding}};
+  \draw[->, gray] (0,0) -- (140:1.2) node[left] {\uv{Cheap flights to Paris}};
+\end{tikzpicture}
+\end{center}
+
+Skutočné embeddingy majú stovky až tisíce rozmerov.
+
+\smallskip
+AI asistenti (\emph{RAG}): k otázke nájdu vektorovým vyhľadávaním relevantné dokumenty a pošlú ich jazykovému modelu spolu s otázkou.
+\end{frame}
+
+
+\begin{frame}{Približné hľadanie najbližších susedov (ANN)}
+\begin{itemize}
+\item Úplné prehľadanie: porovnať s každým vektorom; presné, ale pomalé.
+\item \alert{Approximate nearest neighbour} (\emph{ANN}): prehľadá len časť vektorov; rýchlejšie, ale môže vynechať niektorý z najbližších.
+\end{itemize}
+\begingroup\small
+Index \alert{HNSW}: vrstvy grafu, hore málo vrcholov a dlhé skoky, dole všetky vektory.
+\begin{center}
+\begin{tikzpicture}[x=0.9cm, y=0.65cm, >={Stealth},
+  v/.style={circle, fill=gray!60, inner sep=1.2pt}]
+  % edges
+  \draw[gray!50] (0.5,2) -- (5,2) -- (8,2);
+  \draw[gray!50] (0.5,1) -- (2.2,1) -- (3.8,1) -- (5,1) -- (6.5,1) -- (8,1);
+  \draw[gray!50] (0.5,0) -- (8,0);
+  % vertices
+  \foreach \x in {0.5,5,8} \node[v] at (\x,2) {};
+  \foreach \x in {0.5,2.2,3.8,5,6.5,8} \node[v] at (\x,1) {};
+  \foreach \x in {0.5,1.3,2.2,3,3.8,4.5,5,5.8,6.5,7.2,8} \node[v] at (\x,0) {};
+  % query
+  \draw[red, dashed] (6.0,-0.5) -- (6.0,2.4);
+  \node[red, font=\scriptsize, anchor=west] at (6.1,-0.4) {dopyt};
+  % search path
+  \node[circle, draw=slidegreen, thick, inner sep=2.2pt] at (0.5,2) {};
+  \node[font=\scriptsize, slidegreen, anchor=south] at (0.5,2.15) {štart};
+  \draw[->, thick, RoyalBlue] (0.5,2) -- (5,2);
+  \draw[->, thick, RoyalBlue, dashed] (5,2) -- (5,1);
+  \draw[->, thick, RoyalBlue] (5,1) -- (6.5,1);
+  \draw[->, thick, RoyalBlue, dashed] (6.5,1) -- (6.5,0);
+  \draw[->, thick, RoyalBlue] (6.5,0) -- (5.8,0);
+  \node[circle, draw=RoyalBlue, thick, inner sep=2.2pt] at (5.8,0) {};
+  % layer labels
+  \node[font=\scriptsize, gray, anchor=east] at (0.2,2) {vrstva 2};
+  \node[font=\scriptsize, gray, anchor=east] at (0.2,1) {vrstva 1};
+  \node[font=\scriptsize, gray, anchor=east] at (0.2,0) {vrstva 0};
+\end{tikzpicture}
+\end{center}
+V každej vrstve sa ide k susedovi bližšiemu k dopytu, potom o vrstvu nižšie. \texttt{pgvector} (PostgreSQL) ponúka presné hľadanie aj HNSW.
+\endgroup
+\end{frame}
+
+
+\begin{frame}{Fulltextové vyhľadávanie a časové rady}
+\blue{\textbf{Full-text search}}\par
+Slovo \uv{programovanie}: invertovaný index ukáže články s týmto slovom (v PostgreSQL index GIN nad základnými tvarmi slov).
+
+\bigskip
+\green{\textbf{Time series}}\par
+Tisíce senzorov každú sekundu zapíšu čas a hodnotu. Dotaz (napr. hodinový priemer) je obyčajný \texttt{GROUP BY}; špecializované systémy (TimescaleDB, InfluxDB) riešia objem:
+\begin{itemize}
+\item dáta delia podľa času; staré časti zmažú alebo nahradia hodinovými priemermi;
+\item po sebe idúce hodnoty sa dobre komprimujú (ukladajú sa rozdiely);
+\item predpočítané hodinové priemery udržiavajú priebežne, nepočítajú ich zakaždým znova.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Polyglot persistence}
+\alert{Polyglot persistence}: jedna aplikácia ukladá dáta do viacerých druhov databáz a každú používa na to, čo vie najlepšie (\uv{polyglot} = hovorí viacerými jazykmi).
+
+\begin{center}
+\begin{tikzpicture}[every node/.style={draw, rounded corners, align=center,
+  font=\footnotesize, text width=2.6cm, minimum height=1.6cm}]
+  \node (cart) at (-3.5,0) {\blue{Redis}\\Načíta profil zamestnanca};
+  \node (order) at (0,0) {\blue{PostgreSQL}\\Uloží zmenu platu a výplatu};
+  \node (report) at (3.5,0) {\green{DuckDB}\\Spočíta mesačné výplaty podľa oddelení};
+  \draw[-{Stealth}] (cart) -- (order);
+  \draw[-{Stealth}] (order) -- (report);
+\end{tikzpicture}
+\end{center}
+
+\medskip
+Cena: viac systémov na správu a medzi nimi nie je spoločná transakcia. Dáta treba synchronizovať, napr. potvrdené výplaty prenášať z PostgreSQL do DuckDB zachytávaním zmien (\emph{change data capture}).
+\end{frame}
+
+
+\begin{frame}{Distributed SQL}
+\begin{itemize}
+\item Príklad: \emph{Google Spanner}, distribuovaný systém s transakciami a jazykom SQL.
+\item Kombinuje sharding, replikáciu a konsenzus medzi replikami (zápis platí, keď ho potvrdí väčšina replík).
+\item Relačnú databázu tak možno škálovať horizontálne a zachovať transakcie.
+\item Transakcia cez viac shardov vyžaduje koordináciu, napr. dvojfázový commit: všetky shardy najprv potvrdia pripravenosť, potom dostanú spoločné rozhodnutie: potvrdiť, alebo zrušiť. Pridáva to sieťové kolá a latenciu.
+\item Spanner je technicky CP, v praxi takmer vždy dostupný.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Návrat ku klasickým DBMS}
+Vnútri Spannera sú známe techniky:
+\begin{itemize}
+\item MVCC: viac verzií riadka s časovými značkami;
+\item zámky (2PL);
+\item log zápisov, ktorý sa replikuje cez konsenzus;
+\item LSM úložisko, sekundárne indexy, optimalizátor dotazov.
+\end{itemize}
+
+\medskip
+Svety sa zbližujú: relačné databázy ukladajú dokumenty a škálujú horizontálne, NoSQL systémy pridali SQL a transakcie.
+
+\medskip
+\alert{Pri výbere rozhoduje, aké dotazy a záruky aplikácia potrebuje.}
+\end{frame}
+
+
+\begin{frame}{Literatúra}
+\begin{itemize}
+\item {\scriptsize\url{https://cs186berkeley.net/notes/note17/}}
+\item {\scriptsize\url{https://cs186berkeley.net/notes/note18/}}
+\item {\scriptsize\url{https://www.db-book.com/slides-dir/PDF-dir/ch10.pdf}}
+\item {\scriptsize\url{https://www.db-book.com/slides-dir/PDF-dir/ch11.pdf}}
+\item {\scriptsize\href{https://www.youtube.com/watch?v=qI_g07C_Q5I}{M. Fowler: Introduction to NoSQL, GOTO 2012}}
+\item {\scriptsize Sadalage, Fowler: NoSQL Distilled. Addison-Wesley 2012}
+\item {\scriptsize Kleppmann: Designing Data-Intensive Applications. O'Reilly 2017}
+\item {\scriptsize\href{https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/}{Brewer: CAP Twelve Years Later. IEEE Computer 2012}}
+\item {\scriptsize\href{https://learn.microsoft.com/en-us/power-bi/guidance/star-schema}{Microsoft Learn: Understand star schema}}
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Na zamyslenie}
+\begin{itemize}
+\item Prečo je výber shard key dôležitejší než samotný počet strojov?
+\item Pri prerušení spojenia (partition): kedy dostupnosť, kedy konzistencia? Porovnajte nákupný košík a bankový prevod.
+\item Prečo sa jeden riadok podľa kľúča nájde rýchlejšie pri uložení po riadkoch a súčet celého stĺpca pri uložení po stĺpcoch?
+\item Prečo môže index HNSW vynechať vektor, ktorý by pri presnom hľadaní vyšiel ako najbližší?
+\end{itemize}
+\end{frame}
+
+
+\end{document}

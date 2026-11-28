@@ -21,7 +21,8 @@
 
 % https://www.overleaf.com/learn/latex/Using_colours_in_LaTeX
 \def\blue#1{\textcolor{Cerulean}{#1}}
-\def\green#1{\textcolor{LimeGreen}{#1}}
+\colorlet{slidegreen}{ForestGreen!50!LimeGreen}
+\def\green#1{\textcolor{slidegreen}{#1}}
 
 % database-related stuff
 \DeclareMathOperator{\join}{\bowtie}
@@ -53,7 +54,7 @@
 \end{itemize}
 
 \bigskip
-Operácie v rámci transakcie:
+Operácie transakcie:
 \begin{itemize}
 \item start (BEGIN TRANSACTION)
 \item read (SELECT)
@@ -66,43 +67,41 @@ Operácie v rámci transakcie:
 \begin{frame}[fragile]{Transakcie}
 Príklad transakcie (PostgreSQL):
 \begin{alltt}
-    BEGIN;
-    UPDATE accounts SET balance = balance - 100.00
-        WHERE name = 'Alice';
-    UPDATE accounts SET balance = balance + 100.00
-        WHERE name = 'Bob';
-    COMMIT;
+  \alert{BEGIN;}
+  UPDATE accounts SET balance = balance - 100.00
+      WHERE name = 'Alice';
+  UPDATE accounts SET balance = balance + 100.00
+      WHERE name = 'Bob';
+  \alert{COMMIT;}
 \end{alltt}
-DBMS je jedno, že sa nejaké peniaze stratia, ale musí autorovi SQL príkazov umožniť, aby sa tomu vedel vyhnúť.
+DBMS je jedno, či sa peniaze stratia; autorovi SQL príkazov musí umožniť tomu vyhnúť.
 \end{frame}
 
 
 \begin{frame}[fragile]{Transakcie}
 Príklad transakcie (Python):
 \begin{alltt}
-    command = 'INSERT INTO student VALUES (\%s, \%s)'
-    cursor = conn.cursor()
-    cursor.execute(command, ('a', 'b'))
-    cursor.execute(command, ('c', 'd'))
-    conn.commit()
+  command = 'INSERT INTO student VALUES (\%s, \%s)'
+  cursor = conn.cursor()
+  cursor.execute(command, ('a', 'b'))
+  cursor.execute(command, ('c', 'd'))
+  \alert{conn.commit()}
 \end{alltt}
 (psycopg; sqlite3 používa namiesto \%s znak ?)
-Príkaz pre začiatok transakcie sa odošle automaticky.
-Databázové drivery zväčša umožňujú nastaviť tzv. \emph{autocommit} mód,
-keď je každý vykonávaný príkaz transakciou sám osebe.
-(Pozor: autocommit je neraz nastavený ako default.)
+Začiatok transakcie sa odošle automaticky.
+Drivery zväčša umožňujú nastaviť \alert{\emph{autocommit}} mód:
+každý príkaz je sám transakciou.
+(Pozor: autocommit býva default.)
 \end{frame}
 
 
 \begin{frame}[fragile]{Transakcie}
-Za prelínanie jednotlivých transakcií zodpovedá \blue{scheduler},
-ktorý vytvára \alert{rozvrh} obsahujúci jednotlivé operácie (tiež \alert{história}).
-Scheduler nevidí do budúcnosti a pre každú požiadavku jednotlivých transakcií
-musí ihneď rozhodnúť, čo~s~ňou:
+Prelínanie transakcií rieši \alert{scheduler}: vytvára \alert{rozvrh} (tiež \alert{história}) z operácií.
+Scheduler nevidí do budúcnosti; pri každej požiadavke hneď rozhodne:
 \begin{itemize}
 \item vykonať hneď
-\item počkať a skúsiť požiadavku zaradiť neskôr
-\item abortnúť transakciu (napr. ak sa požiadavka nebude dať vykonať ani v budúcnosti, alebo ako prevenciu deadlocku)
+\item počkať, skúsiť neskôr
+\item abortnúť transakciu (ak nebude vykonateľná ani neskôr, alebo prevencia deadlocku)
 \end{itemize}
 \end{frame}
 
@@ -111,24 +110,24 @@ musí ihneď rozhodnúť, čo~s~ňou:
 Dôvody abortu transakcie:
 \begin{itemize}
 \item explicitné želanie klienta
-\item výpadok na strane klienta
-\item výpadok na strane servera
-\item strata spojenia medzi klientom a serverom
-\item scheduler usúdi, že nie je možné v transakcii pokračovať\\
-    (napr. by došlo k neriešiteľnému konfliktu s inou tx)
+\item výpadok klienta
+\item výpadok servera
+\item strata spojenia klient-server
+\item scheduler usúdi, že nemožno v tx pokračovať\\
+    (napr. neriešiteľný konflikt s inou tx)
 \end{itemize}
-Klient musí počítať s tým, že dôjde k abortu jeho transakcie, aj keď všetko vykonal správne.
+Klient musí počítať s abortom, aj keď všetko urobil správne.
 \end{frame}
 
 
 \begin{frame}[fragile]{Požiadavky na transakčný systém --- ACID}
 \begin{itemize}
 \item \green{A}tomicity --- tx sa vykoná celá, alebo vôbec
-\item \green{C}onsistency --- tx mení stav db z konzistentného na konzistentný (za toto zodpovedá klient)
+\item \green{C}onsistency --- tx mení stav db z konzistentného na konzistentný (za toto zodpovedá klient; DBMS kontroluje deklarované obmedzenia)
 \item \green{I}solation --- efekt paralelných transakcií je taký istý, ako keby boli vykonané postupne (v nejakom poradí)
 \item \green{D}urability --- efekt tx musí po commite zotrvať aj pri výpadkoch systému
 \end{itemize}
-Reálne systémy niekedy čiastočne oslabia tieto garancie, aby zvýšili priepustnosť systému.
+Reálne systémy garancie niekedy čiastočne oslabia kvôli priepustnosti.
 \end{frame}
 
 
@@ -174,18 +173,16 @@ Dva rozvrhy $R$ a $S$ sú \alert{view-ekvivalentné}, ak:
 \item ak $T_i$ je posledná tx, ktorá zapisuje hodnotu objektu $X$ v $R$, tak $T_i$ je posledná taká aj v $S$;
 \item tieto podmienky platia aj naopak (po výmene $R$ a $S$).
 \end{itemize}
-Čiže rozvrhy majú rovnaký efekt na výsledný stav databázy aj na výpočet jednotlivých transakcií.\\
-\scriptsize{(Táto aj niektoré nasledujúce definície vynechávajú zopár technických detailov.)}
+Rovnaký efekt na výsledný stav DB aj na výpočty transakcií.\\
+\scriptsize{(Táto a ďalšie definície sú zjednodušené.)}
 \end{frame}
 
 
 \begin{frame}[fragile]{Rozvrhy}
-V niektorých prípadoch môžu existovať rozvrhy, ktoré sú ekvivalentné sériovým,
-ale nie sú view-sériovateľné --- vidno to však až z analýzy operácií iných ako READ a WRITE, a tie DBMS nevidí.
+Existujú rozvrhy s efektom ako sériové, ale nie view-sériovateľné --- vidno to až z operácií iných než READ a WRITE, ktoré DBMS nevidí.
 
 View-sériovateľnosť je nepraktická: je NP-ťažké rozhodnúť, či existuje view-ekvivalentný sériový rozvrh.
-Preto sa prax zameriava na užšiu triedu rozvrhov (menej paralelizmu),
-ktorá sa dobre generuje: \alert{konflikt-sériovateľné} rozvrhy.
+Prax preto berie užšiu triedu s menším paralelizmom, ľahko generovateľnú: \alert{konflikt-sériovateľné} rozvrhy.
 \end{frame}
 
 
@@ -213,27 +210,36 @@ Rozvrh je \alert{konflikt-sériovateľný}, ak je konflikt-ekvivalentný nejaké
 \end{tabular}
 \end{minipage}
 \begin{minipage}{.4\pdfpagewidth}
-Tento rozvrh \emph{nie je konflikt-sériovateľný}, lebo v akomkoľvek konflikt-ekvivalentnom sériovom rozvrhu
-by $T_1$ musela byť pred $T_2$ (modrá dvojica operácií), $T_2$ pred $T_3$ (zelená) a $T_3$ pred $T_1$ (červená).
-(V tzv. precedenčnom grafe, ktorý možno zostaviť z hrán zodpovedajúcich konfliktným operáciám, sa vyskytuje cyklus.)
+\centering
+\alert{Precedenčný graf}: hrana $T_i\to T_j$, ak operácia $T_i$ je v konflikte s neskoršou operáciou $T_j$.\\[3mm]
+\begin{tikzpicture}[>=latex, every node/.style={circle, draw, inner sep=2pt}]
+  \node (t1) at (90:1.1) {$T_1$};
+  \node (t2) at (330:1.1) {$T_2$};
+  \node (t3) at (210:1.1) {$T_3$};
+  \draw[->, thick, Cerulean] (t1) -- (t2);
+  \draw[->, thick, slidegreen] (t2) -- (t3);
+  \draw[->, thick, red] (t3) -- (t1);
+  \draw[->, thick] (t2) to[bend right=35] (t1);
+\end{tikzpicture}
 \end{minipage}
-\\[5mm]
+\\[4mm]
+Cyklus: žiadne sériové poradie s $T_1$ pred $T_2$ (modrá), $T_2$ pred $T_3$ (zelená), $T_3$ pred $T_1$ (červená); rozvrh \emph{nie je konflikt-sériovateľný}. Bez cyklu dá sériové poradie topologické usporiadanie grafu.
 \end{frame}
 
 
 \begin{frame}[fragile]{Rozvrhy}
-V niektorých prípadoch možno z požiadaviek na sériovateľnosť zľaviť.
+Niekedy možno zľaviť zo sériovateľnosti.
 \begin{itemize}
 \item iba read-only transakcie
-\item zisťovanie databázových štatistík pre účely optimalizácie dotazov (stačí nám aproximácia výsledkov)
+\item zisťovanie štatistík pre optimalizáciu dotazov (stačí aproximácia)
 \item distribuované databázy (zabezpečiť sériovateľnosť môže byť pridrahé)
 \end{itemize}
-Vo všeobecnosti si volíme kompromis medzi výkonom a mierou izolácie (a konzistencie).
+Kompromis medzi výkonom a mierou izolácie (a konzistencie).
 \end{frame}
 
 
 \begin{frame}[fragile]{Obnoviteľnosť}
-Aby sme zabezpečili trvalé uchovanie dát (durability), musíme vedieť obnoviť databázu po páde DBMS.
+Trvalosť (durability) vyžaduje obnovu DB po páde DBMS.
 
 Pri \alert{write-ahead logging} (WAL) zmeny najprv zaznamenávame do logu.
 \alert{Záznamy v logu musia byť trvalo uložené skôr než príslušné zmeny v dátových súboroch.}
@@ -248,39 +254,40 @@ netreba hneď zapísať všetky zmenené dátové stránky.
 
 
 \begin{frame}[fragile]{Obnoviteľnosť}
-V prípade pádu systému sa len pozrieme do logu,
-odstránime efekt transakcií, ktoré treba abortnúť (UNDO), a vykonáme operácie commitnutých transakcií nanovo (REDO).
+Po páde systému podľa logu odstránime zmeny neukončených transakcií, aj tých, ktoré bežali pri páde (\blue{UNDO}), a znova zapíšeme zmeny commitnutých transakcií, ktoré sa nedostali do dátových súborov (\green{REDO}).
+PostgreSQL vďaka MVCC potrebuje iba \green{REDO}; zmeny neukončených transakcií ignoruje.
 \\[3mm]
 
 Správa logu využíva prostriedky operačného systému (resp. hardvéru) a nemusí byť úplne spoľahlivá: príkladom je sekcia
 \uv{How To Corrupt Your Database Files} v dokumentácii SQLite
-(\href{https://www.sqlite.org/lockingv3.html#rollback}{link}).
+(\href{https://www.sqlite.org/lockingv3.html#how_to_corrupt}{link}).
 \end{frame}
 
 
 \begin{frame}[fragile]{Obnoviteľnosť}
-Príklad rozvrhu, ktorý \alert{nie je obnoviteľný}:\\[5mm]
+Rozvrh je \alert{obnoviteľný}, ak každá transakcia commitne až po commite všetkých transakcií, ktorých zápisy čítala.\\[2mm]
+Príklad \alert{neobnoviteľného} rozvrhu:\\[3mm]
 \begin{minipage}{.4\pdfpagewidth}
 \begin{tabular}{c|c}
   $T_1$         & $T_2$        \\\hline\hline
   \blue{w(A)}   &              \\\hline
                 & \blue{r(A)}  \\\hline
                 & w(B)         \\\hline
-                & commit       \\\hline
+                & \alert{commit} \\\hline
   commit        &              \\
 \end{tabular}
 \end{minipage}
 \begin{minipage}{.4\pdfpagewidth}
 Dvojica modrých operácií predstavuje \alert{dirty read}:
-$T_2$ číta hodnotu, ktorá ešte nie je commitnutá, a ak by došlo k výpadku po commite $T_2$, ale pred commitom $T_1$,
+$T_2$ číta necommitnutú hodnotu; pri páde po commite $T_2$, ale pred commitom $T_1$,
 hodnoty vypočítané $T_2$ budú vychádzať z falošnej hodnoty objektu A (ktorá \uv{nikdy} nebola zapísaná do db).
 \end{minipage}
-\\[12mm]
+\\[2mm]
 \end{frame}
 
 
 \begin{frame}[fragile]{Obnoviteľnosť}
-Uvedený rozvrh sa dá napraviť výmenou poradia commitov.\\[5mm]
+Výmena poradia commitov to napraví.\\[5mm]
 \begin{minipage}{.4\pdfpagewidth}
 \begin{tabular}{c|c}
   $T_1$         & $T_2$        \\\hline\hline
@@ -292,19 +299,31 @@ Uvedený rozvrh sa dá napraviť výmenou poradia commitov.\\[5mm]
 \end{tabular}
 \end{minipage}
 \begin{minipage}{.4\pdfpagewidth}
-Je tu však ďalší problém: abort $T_1$ (miesto commitu) povedie k vynútenému abortu $T_2$ (\emph{cascading abort}).
-Takto sa abort môže šíriť do ďalších transakcií a musíme zahodiť všetku prácu, čo vykonali.
+Problém: abort $T_1$ (miesto commitu) vynúti abort $T_2$ (\alert{\emph{cascading abort}}).
+Abort sa môže šíriť; zahodiť musíme všetku ich prácu.
 \end{minipage}
 \\[5mm]
-Riešenie: generovať rozvrhy, ktoré vôbec neobsahujú \emph{dirty read} (trieda ACA --- avoids cascading aborts),
+Riešenie: generovať rozvrhy, ktoré vôbec neobsahujú \emph{dirty read} (trieda \alert{ACA} --- avoids cascading aborts),
 príp. ani \emph{dirty write} (\alert{striktné} rozvrhy).
+\end{frame}
+
+
+\begin{frame}{Triedy rozvrhov podľa obnoviteľnosti}
+\begin{itemize}
+\item \alert{Obnoviteľný}: transakcia commitne až po commite všetkých transakcií, ktorých zápisy čítala.
+\item \alert{ACA} (\emph{avoids cascading aborts}): transakcia číta len zápisy už commitnutých transakcií (žiaden dirty read).
+\item \alert{Striktný}: objekt zapísaný transakciou, ktorá ešte neskončila (commit alebo abort), nikto iný nečíta ani neprepíše (žiaden dirty read ani dirty write).
+\end{itemize}
+
+\bigskip
+Platí: sériový $\subset$ striktný $\subset$ ACA $\subset$ obnoviteľný.
 \end{frame}
 
 
 \begin{frame}[fragile]{Rozvrhy}
 \includegraphics[scale=2]{rozvrhy.png}
 
-Všeobecne zamerané DBMS využívajú najmä konflikt-sériovateľné striktné rozvrhy.
+Pri \verb|SERIALIZABLE|: konflikt-sériovateľné striktné rozvrhy, nie plná view-sériovateľnosť.
 \end{frame}
 
 \begin{frame}[fragile]{Rozvrhy}
@@ -326,52 +345,46 @@ Základnou technikou na generovanie konflikt-sériovateľných rozvrhov je použ
 \item zdieľané, len na čítanie (read lock)
 \item upgrade lock atď.
 \end{itemize}
-Pred vykonaním operácie musí transakcia dostať zámok, ktorý jej umožní túto operáciu vykonať.
-V minimalistickej verzii sa využijú len exkluzívne zámky, čiže prvá tx dostane prístup k objektu
-a ostatné musia čakať (alebo budú abortnuté). Využitie zdieľaných zámkov (na čítanie) výrazne urýchli prácu systému,
-v ktorom sa veľa číta a menej zapisuje.
+Pred operáciou musí tx získať zámok, ktorý ju umožní.
+Minimalisticky len exkluzívne zámky: prvá tx dostane prístup k objektu, ostatné čakajú (alebo sa abortnú). Zdieľané zámky výrazne urýchlia systémy s prevahou čítania.
 \end{frame}
 
 
 \begin{frame}[fragile]{Dvojfázové zamykanie}
-Princíp dvojfázového zamykania (2PL) --- v prvej fáze transakcia zámky získava,
-v druhej už len uvoľňuje. Pre dvojicu konfliktných operácií dochádza aj ku konfliktu zámkov
+Princíp dvojfázového zamykania (2PL) --- v prvej fáze transakcia zámky \blue{získava},
+v druhej už len \green{uvoľňuje}. Pre dvojicu konfliktných operácií dochádza aj ku konfliktu zámkov
 (nemôžu byť pridelené súčasne pre obe operácie).\\[2mm]
 
-\blue{2PL generuje len konflikt-sériovateľné rozvrhy.}\\[2mm]
+\alert{2PL generuje len konflikt-sériovateľné rozvrhy.}\\[2mm]
 
-(Predpokladajme opak. Potom musí v precedenčnom grafe existovať cyklus,
-povedzme $T_1 \rightarrow T_2 \rightarrow \dots \rightarrow T_1$.
-Ak $T_i$ predchádza $T_j$, tak v príslušnej dvojici konfliktných operácií $T_j$ dostane zámok až po tom,
-čo ho $T_i$ uvoľnila.
-Potom však $T_1$ musí získať zámok až potom, čo ho uvoľnila, a to je spor s definíciou 2PL.)
+(Predpokladajme opak: v precedenčnom grafe je cyklus $T_1 \rightarrow T_2 \rightarrow \dots \rightarrow T_k \rightarrow T_1$.
+Hrana $T_i \rightarrow T_j$ kvôli objektu $x$ znamená, že $T_i$ uvoľní zámok na $x$ skôr, než ho $T_j$ získa.
+Každá $T_j$ podľa 2PL získa všetky zámky skôr, než nejaký uvoľní.
+Pozdĺž cyklu teda: $T_1$ uvoľní zámok, potom $T_2$ získa zámok, potom $T_2$ uvoľní zámok, \dots, potom $T_1$ získa zámok.
+$T_1$ by tak získala zámok po tom, čo už iný uvoľnila --- spor s 2PL.)
 \end{frame}
 
 
 \begin{frame}[fragile]{Striktné dvojfázové zamykanie}
-Ak pridáme k 2PL požiadavku na uvoľňovanie zámkov len pri commite (Strict 2PL), zníži to mieru paralelizmu
-(niektoré rozvrhy generované 2PL už nebudú vyhovovať), ale zabezpečí generovanie striktných rozvrhov.\\[2mm]
+Ak pridáme k 2PL požiadavku držať \alert{exkluzívne} zámky až do konca transakcie (commit alebo abort), dostaneme \alert{striktné 2PL}. Zníži paralelizmus (niektoré 2PL rozvrhy už nevyhovujú), ale zabezpečí striktné rozvrhy.\\[2mm]
 
-Po zápise hodnoty do zdieľaného objektu bude transakcia držať exkluzívny zámok na tento objekt až do svojho commitu
-a medzitým žiadna tx nemôže na tento objekt získať zámok, čiže žiaden dirty read (ani write) nemôže nastať.\\[2mm]
+Po zápise do zdieľaného objektu drží tx exkluzívny zámok až do commitu; iná tx naň medzitým nezíska zámok, takže nenastane dirty read ani write.\\[2mm]
 
-\scriptsize{Poznámka: Zdieľané zámky by bolo možné uvoľňovať aj skôr ako pri commite,
-ale v~praxi to nevedie k pozorovateľnému zrýchleniu a pridáva overhead.
-Uvoľňovanie zámkov pri commite je veľmi ľahké implementovať v podobe online algoritmu:
-nepotrebujeme vidieť \uv{budúce} operácie tx, aby sme vedeli, kedy uvoľňovať zámky.}
+\scriptsize{Poznámka: Ak sa až pri commite uvoľňujú všetky zámky, ide o \emph{rigorózne 2PL} (to robí väčšina DBMS). Zdieľané zámky by sa dali uvoľniť skôr, ale v~praxi to bez znateľného zrýchlenia pridá overhead.
+Uvoľňovanie zámkov pri commite je ľahké implementovať online: netreba vidieť \uv{budúce} operácie tx.}
 \end{frame}
 
 \begin{frame}[fragile]{Uviaznutie (deadlock)}
-Rozvrh vytvorený 2PL môže viesť k \alert{deadlocku}:
-vzniku cyklu transakcií, z ktorých každá čaká, kým predošlá uvoľní nejaký zámok, ktorý ona potrebuje.
+2PL môže viesť k \alert{deadlocku}: cyklus tx, každá čaká, kým predošlá uvoľní zámok, ktorý potrebuje.
 
-Deadlock možno riešiť v momente, keď nastane (udržiavame graf čakajúcich transakcií a detegujeme v ňom cykly),
-alebo jeho vzniku predchádzať niektorou zo známych metód
-(idea je zachovať staršie transakcie, ktoré už nejakú prácu vykonali):
-\begin{itemize}
-\item \blue{wait-die}\\ (ak novšia tx žiada zámok od staršej, abortneme novšiu);
-\item \blue{wound-wait}\\ (ak staršia tx žiada zámok od novšej, spôsobí jej abort).
-\end{itemize}
+Deadlock riešime po vzniku (graf čakajúcich tx, detekcia cyklov), alebo mu predchádzame známymi metódami (vek tx určuje časová pečiatka pri začiatku):\\[2mm]
+{\small
+\begin{tabular}{l|l|l}
+ & staršia žiada od novšej & novšia žiada od staršej \\\hline
+\blue{wait-die} & staršia čaká & \alert{novšia sa abortuje} \\
+\blue{wound-wait} & \alert{novšia sa abortuje} & novšia čaká \\
+\end{tabular}}\\[2mm]
+Abortuje sa vždy novšia: staršia už vykonala viac práce. Po reštarte si transakcia ponechá pôvodnú pečiatku, takže raz bude najstaršia a dobehne.
 \end{frame}
 
 
@@ -382,29 +395,30 @@ alebo jeho vzniku predchádzať niektorou zo známych metód
 \item \alert{dirty read}
 \item \alert{nonrepeatable read} (tx prečíta 2x po sebe ten istý záznam, ale dostane rôzne výsledky)
 \item \alert{phantom read} (tx si vyžiada 2x záznamy určené tou istou podmienkou, ale dostane rôzne výsledky)
-\item \alert{serialization anomaly} (výsledok rozvrhu niekoľkých tx nezodpovedá žiadnemu ich sériovému rozvrhu)
 \end{itemize}
+PostgreSQL pridáva aj \alert{serialization anomaly}: výsledok rozvrhu niekoľkých tx nezodpovedá žiadnemu ich sériovému rozvrhu.
 \end{frame}
 
 \begin{frame}[fragile]{Izolácia transakcií podľa SQL štandardu}
 Štandardné úrovne izolácie a ich implementácia v PostgreSQL:
-\includegraphics[scale=.2]{isolationLevels.png}\\[2mm]
+\includegraphics[scale=.18]{isolationLevels.png}\\[2mm]
 
-Default by mal byť podľa štandardu \verb|SERIALIZABLE|, ale pre väčšinu DBMS to tak nie je.
-Úroveň izolácie si vie transakcia zvoliť na začiatku, napr.
+Podľa štandardu má byť default \verb|SERIALIZABLE|, väčšina DBMS to nedodržiava.
+Izolácia sa volí na začiatku tx (napr. PostgreSQL):
+{\footnotesize
 \begin{alltt}
   BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;
 \end{alltt}
+}
 
-Existujú aj ďalšie nastavenia transakcií, napr. \verb|READ ONLY|.
+Ďalšie nastavenia tx, napr. \verb|READ ONLY|.
 \end{frame}
 
 % General concepts: https://15721.courses.cs.cmu.edu/spring2018/notes/05-mvcc1.pdf
 \begin{frame}{MVCC --- viac verzií toho istého riadka}
 \begin{itemize}
 \item DBMS uchováva viac verzií toho istého riadka; staršiu verziu môže ešte potrebovať súbežné čítanie.
-\item \alert{Snapshot} určuje, ktoré verzie má čítanie vidieť.
-Je to logický pohľad, nie fyzická kópia celej databázy.
+\item \alert{Snapshot} určuje, ktoré verzie vidí čítanie: logický pohľad, nie fyzická kópia DB.
 \item Čítanie staršej verzie umožňuje pokračovať aj počas zmien vykonávaných inou transakciou.
 \item Konflikty medzi zápismi stále treba riešiť.
 Samotné MVCC neurčuje úroveň izolácie ani nezaručuje sériovateľnosť.
@@ -445,64 +459,97 @@ ktoré by vytvorili cyklus.
 % https://www.postgresql.org/docs/15/routine-vacuuming.html
 \begin{frame}[fragile]{MVCC v PostgreSQL}
 \begin{itemize}
-\item Predvolený \verb|READ COMMITTED|: bežný \verb|SELECT| nevidí necommitnuté zmeny iných transakcií.
+\item Predvolený {\color{Cerulean}\verb|READ COMMITTED|}: bežný \verb|SELECT| nevidí necommitnuté zmeny iných transakcií.
 Po commite inej transakcie môže náš ďalší \verb|SELECT| vidieť jej zmeny.
 Už bežiaci \verb|SELECT| svoj snapshot nemení.
-\item \verb|REPEATABLE READ|: snapshot zmien ostatných transakcií sa určí pri prvom dotaze
+\item {\color{slidegreen}\verb|REPEATABLE READ|}: snapshot zmien ostatných transakcií sa určí pri prvom dotaze
 alebo zmene dát a počas transakcie sa už nemení.
-\item V oboch režimoch transakcia navyše vidí svoje zmeny z predchádzajúcich príkazov,
-aj keď ich ešte necommitla.
+\item V oboch režimoch tx vidí svoje zmeny z predchádzajúcich príkazov, aj necommitnuté.
 \item Súbežné zápisy do rovnakého riadka môžu viesť k čakaniu alebo abortu, aj pred commitom.
 \item Nepotrebné staré verzie odstraňuje \verb|VACUUM|;
 \verb|autovacuum| túto údržbu automatizuje.
 \end{itemize}
 \end{frame}
 
+
+\begin{frame}[fragile]{Snapshot isolation}
+\begin{itemize}
+\item Transakcia číta z jedného \alert{snapshotu}: vidí stav databázy k svojmu prvému dotazu a svoje vlastné zmeny. Zmeny súbežných transakcií nevidí, ani keď medzitým commitnú.
+\item Čítanie a zápis sa neblokujú.
+\item Pri súbežnom zápise do toho istého riadka druhá transakcia počká; ak prvá commitne, druhá sa abortuje a treba ju zopakovať.
+\item Zabráni dirty read, nonrepeatable read aj phantom read.
+\item PostgreSQL takto implementuje úroveň {\color{slidegreen}\verb|REPEATABLE READ|}.
+\end{itemize}
+
+\medskip
+Snapshot isolation však \alert{nie je sériovateľná}.
+\end{frame}
+
+
+\begin{frame}[fragile]{Write skew}
+Pravidlo: aspoň jeden z lekárov musí mať službu. Alice aj Bob ju majú; obaja sa chcú odhlásiť.
+
+\bigskip
+{\footnotesize
+\begin{tabular}{l|l}
+$T_1$ (Alice) & $T_2$ (Bob) \\\hline
+\blue{\texttt{SELECT}}: službu majú 2 lekári & \\
+ & \blue{\texttt{SELECT}}: službu majú 2 lekári \\
+\green{\texttt{UPDATE}}: Alice nemá službu & \\
+ & \green{\texttt{UPDATE}}: Bob nemá službu \\
+\texttt{COMMIT} & \\
+ & \texttt{COMMIT} \\
+\end{tabular}}
+
+\bigskip
+\begin{itemize}
+\item Výsledok: službu nemá nikto. V sériovom poradí by druhá transakcia videla jediného lekára a neodhlásila by sa.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Write skew}
+\begin{itemize}
+\item Súbežné tx zapisujú rôzne riadky: snapshot isolation nezistí konflikt, hoci rozhodnutie každej závisí od dát druhej.
+\item Deje sa to bežne: prečítam, rozhodnem sa, zapíšem \emph{niečo iné} (napr. dve súbežné rezervácie tej istej miestnosti).
+\item Samotný \alert{trigger} nepomôže: beží v tej istej transakcii s tým istým snapshotom, takže oba triggre uvidia druhého lekára ešte so službou.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}[fragile]{Ako zabrániť write skew}
+\begin{itemize}
+\item \alert{SERIALIZABLE}: DBMS sleduje aj čítania; nájde cyklus ($T_1$ čítala riadok, ktorý $T_2$ zmenila, a naopak) a jednu transakciu abortuje.
+\item \alert{Zamknúť riadky}, podľa ktorých sa rozhodujeme (\verb|SELECT ... FOR UPDATE|); druhá transakcia počká. Nepomôže pri rozhodovaní podľa neexistencie riadka (napr. rezervácie).
+\item \alert{Zhmotniť konflikt}: spoločný riadok (napr. služba s počtom lekárov), ktorý mení každá transakcia $\to$ konflikt zápisov.
+\item \alert{Obmedzenia}: \verb|CHECK| vidí len jeden riadok. \verb|EXCLUDE| (PostgreSQL) zovšeobecňuje \verb|UNIQUE|: napr. zakáže dve rezervácie tej istej miestnosti s prekrývajúcim sa časom, aj keď ich vkladajú súbežné transakcie.
+\end{itemize}
+\end{frame}
+
 % Naive repeated cycle checking; n and m bound the graph size over the interval.
 % Full graph tracking versus SSI: Ports and Grittner, Sections 3.3 and 6.
 % https://arxiv.org/abs/1208.4179
-\begin{frame}{Cena naivnej kontroly grafu}
+\begin{frame}{Sériovateľnosť nad snapshot isolation}
 \begin{itemize}
-\item Graf má najviac $n$ transakcií a $m$ hrán.
-\item Po pridaní každej novej hrany môžeme znovu vyhľadať cyklus v celom grafe:
+\item Cieľ: nepripustiť cyklus v grafe závislostí. Hľadať cyklus po každej novej hrane je pri tisícoch transakcií za sekundu príliš drahé.
+\item Pri snapshot isolation stačí sledovať jediný typ hrán: $T_i\to T_j$, ak $T_i$ čítala staršiu verziu, než zapísala $T_j$.
+\item Každý cyklus totiž obsahuje dve také hrany za sebou, $T_1\to T_2\to T_3$ (Fekete, 2005). Namiesto hľadania cyklov stačí strážiť takéto dvojice.
+\item Cena: niekedy sa abortuje transakcia, hoci by cyklus nevznikol.
 \end{itemize}
-\[
-\underbrace{O(n+m)}_{\text{jeden test}},\qquad
-\underbrace{O\bigl(k(n+m)\bigr)}_{\text{$k$ nových hrán}}.
-\]
-\begin{itemize}
-\item Úplná evidencia grafu a kontroly cyklov sa pre PostgreSQL ukázali ako príliš nákladné.
-Používa preto lacnejšiu konzervatívnu kontrolu, ktorá môže abortovať aj transakciu,
-ktorej abort by nebol nevyhnutný.
-\end{itemize}
+
+\medskip
+Tento postup (\emph{serializable snapshot isolation}, SSI): publikovaný 2008, v PostgreSQL od 2011.
 \end{frame}
 
-\begin{frame}[fragile]{MVCC a sériovateľnosť v PostgreSQL}
-Pri \verb|SERIALIZABLE| sleduje PostgreSQL dve nadväzujúce závislosti
-\[
-T_1\longrightarrow T_2\longrightarrow T_3.
-\]
-\begin{itemize}
-\item Obe hrany: transakcia čítala staršiu verziu než tú, ktorú zapísala ďalšia transakcia.
-Takýto vzor musí obsahovať každý problematický cyklus pri snapshot isolation.
-\item Kontrola zohľadní aj poradie commitov. V nebezpečnom prípade spravidla abortuje $T_2$;
-ak $T_2$ aj $T_3$ už commitli, zostáva abortovať $T_1$.
-\item Nemusí evidovať všetky typy hrán ani prehľadávať celý graf.
-Kontrola je konzervatívna: niektoré aborty by neboli nevyhnutné.
-\end{itemize}
-Tento postup bol publikovaný v roku 2008; PostgreSQL ho používa od verzie 9.1 (2011).
-% Ports and Grittner, Sections 3.3, 5.4: https://arxiv.org/abs/1208.4179
-% https://github.com/postgres/postgres/blob/REL_15_STABLE/src/backend/storage/lmgr/predicate.c
-\end{frame}
 
 \begin{frame}[fragile]{Upozornenie}
-Paralelné spracovanie môže viesť k vzniku \alert{nečakaných chýb}, za ktoré samotná tx nemôže a nevie ich ovplyvniť, napr.
+Paralelné spracovanie môže vyvolať \alert{nečakané chyby}, ktoré tx nemôže ovplyvniť, napr.
 {\scriptsize
 \begin{alltt}
     ERROR:  could not serialize access due to concurrent update
 \end{alltt}
 }
-K takýmto chybám dochádza v bežnej prevádzke zriedkavo, ale robustný program s tým musí počítať.
+V bežnej prevádzke sú zriedkavé, ale robustný program s nimi musí počítať.
 \end{frame}
 
 
@@ -517,7 +564,7 @@ K takýmto chybám dochádza v bežnej prevádzke zriedkavo, ale robustný progr
 \item {\scriptsize\url{https://en.wikipedia.org/wiki/Database_transaction_scheduling}}
 \item {\scriptsize\href{https://www.postgresql.org/docs/current/mvcc.html}{Transaction isolation in PostgreSQL}}
 \item {\scriptsize\href{https://www.sqlite.org/isolation.html}{Transaction isolation in SQLite}}
-\item {\scriptsize\href{https://tinyurl.com/nhk9659m}{A beginner’s guide to Phantom Read anomaly}}
+\item {\scriptsize\href{https://vladmihalcea.com/phantom-read/}{A beginner’s guide to Phantom Read anomaly}}
 \end{itemize}
 \end{frame}
 
@@ -529,7 +576,7 @@ K takýmto chybám dochádza v bežnej prevádzke zriedkavo, ale robustný progr
 \item Nájdite rozvrh, ktorý je konflikt-sériovateľný, ale nie je obnoviteľný.
 \item Nájdite rozvrh, ktorý je obnoviteľný, ale nie je konflikt-sériovateľný.
 \item Nájdite rozvrh, ktorý nie je obnoviteľný, ale dá sa generovať 2PL. Ukážte, že sa nedá generovať striktným 2PL.
-\item Prečo v DBMS nie je zmysluplné implementovať 2PL (ale strikné 2PL je OK)? (Súvisí s pojmom \emph{online algorithm}.)
+\item Prečo v DBMS nie je zmysluplné implementovať 2PL (ale striktné 2PL je OK)? (Súvisí s pojmom \emph{online algorithm}.)
 \end{itemize}
 \end{frame}
 
