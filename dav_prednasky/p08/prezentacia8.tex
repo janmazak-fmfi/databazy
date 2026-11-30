@@ -14,6 +14,7 @@
 \usepackage{array}
 \usepackage{alltt}
 \usepackage{tikz}
+\usetikzlibrary{calc}
 
 %\setbeamersize{text margin left=1pt,text margin right=1pt}
 \setbeamertemplate{footline}[frame number]
@@ -200,14 +201,19 @@ Rozvrh je \alert{konflikt-sériovateľný}, ak je konflikt-ekvivalentný nejaké
 \begin{frame}[fragile]{Rozvrhy}
 \begin{minipage}{.4\pdfpagewidth}
 \begin{tabular}{c|c|c}
-  $T_1$         & $T_2$         & $T_3$           \\\hline\hline
-  \blue{w(A)}   &               &                 \\\hline
-                & \green{r(B)}  &                 \\\hline
-                & \blue{r(A)}   &                 \\\hline
-                &               &  \alert{r(B)}   \\\hline
-                &               &  \green{w(B)}   \\\hline
-  \alert{w(B)}  &               &                 \\
+  $T_1$ & $T_2$ & $T_3$ \\\hline\hline
+  \tikz[remember picture,baseline=(a1.base)]\node[inner sep=0pt] (a1) {\blue{w(A)}}; & & \\\hline
+  & \tikz[remember picture,baseline=(b2.base)]\node[inner sep=0pt] (b2) {\blue{r(A)}}; & \\\hline
+  & \tikz[remember picture,baseline=(b3.base)]\node[inner sep=0pt] (b3) {\green{r(B)}}; & \\\hline
+  & & \tikz[remember picture,baseline=(c3.base)]\node[inner sep=0pt] (c3) {\alert{w(B)}}; \\\hline
+  \tikz[remember picture,baseline=(d1.base)]\node[inner sep=0pt] (d1) {\alert{w(B)}}; & & \\
 \end{tabular}
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[->, thick, Cerulean] (a1.east) -- (b2.west);
+  \draw[->, thick] (b3.west) -- (d1.north east);
+  \draw[->, thick, slidegreen] (b3.east) -- (c3.north west);
+  \draw[->, thick, red] (c3.south west) -- (d1.south east);
+\end{tikzpicture}
 \end{minipage}
 \begin{minipage}{.4\pdfpagewidth}
 \centering
@@ -223,7 +229,7 @@ Rozvrh je \alert{konflikt-sériovateľný}, ak je konflikt-ekvivalentný nejaké
 \end{tikzpicture}
 \end{minipage}
 \\[4mm]
-Cyklus: žiadne sériové poradie s $T_1$ pred $T_2$ (modrá), $T_2$ pred $T_3$ (zelená), $T_3$ pred $T_1$ (červená); rozvrh \emph{nie je konflikt-sériovateľný}. Bez cyklu dá sériové poradie topologické usporiadanie grafu.
+Cyklus $T_1\to T_2\to T_3\to T_1$: rozvrh \emph{nie je konflikt-sériovateľný}. Bez cyklu dá sériové poradie topologické usporiadanie grafu.
 \end{frame}
 
 
